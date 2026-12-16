@@ -4,7 +4,9 @@ The [specification](../schema-v0.md) defines the behaviour of a registry. The [b
 
 ## Check the fixtures
 
-[Cases](cases.json) contains independent examples and one snapshot. The snapshot consists of `product`, `release`, the checks embedded in `release_view`, `product_view` and `index`. The withdrawal and replacement are later events. The product and artifact identifiers are illustrative. The fixture hashes for the documents are linked, while the binary digests, inventory roots and Git commit are placeholders. Do not fetch the example URLs.
+[Cases](cases.json) contains independent examples and one snapshot. The snapshot consists of `product`, `release`, the checks embedded in `release_view`, `product_view` and `index`. The withdrawal and
+replacement are later events. The product and artifact identifiers are illustrative. The fixture hashes for the documents are linked, while the binary digests, inventory roots and Git commit are placeholders.
+Do not fetch the example URLs.
 
 Use Python 3.12 or later with `jsonschema[format-nongpl]` 4.26 installed. Run the following from the repository root. It works offline and makes no changes. Other implementations can consume the same vectors.
 
