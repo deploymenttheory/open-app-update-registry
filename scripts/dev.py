@@ -143,6 +143,12 @@ def contract(_args: argparse.Namespace) -> None:
     run("npm", "--prefix", "contract", "test")
 
 
+def web(_args: argparse.Namespace) -> None:
+    """Validate snapshot imports and build the unsigned static site."""
+    run("npm", "--prefix", "web", "test")
+    run("npm", "--prefix", "web", "run", "build")
+
+
 def check(args: argparse.Namespace) -> None:
     """Run lint, build, test and vuln."""
     for step in (lint, build, test, vuln):
@@ -155,7 +161,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
-    for step in (tools, lint, fmt, build, test, vuln, contract, check):
+    for step in (tools, lint, fmt, build, test, vuln, contract, web, check):
         command = commands.add_parser(step.__name__, help=step.__doc__, description=step.__doc__)
         command.set_defaults(step=step)
         command.add_argument(

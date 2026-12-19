@@ -22,6 +22,22 @@ Read [Validating registry data](docs/v0/validation.md) for the optional Python c
 [glossary](GLOSSARY.md) and [publication decision](docs/adr/0001-static-publication.md).
 The registry records file metadata. It leaves installation and deployment to consumers.
 
+## Preview the website
+
+Use Node.js 22.23.4 or a later 22.x release and Python 3.12 or later. From the repository root run
+
+```sh
+npm --prefix web ci --ignore-scripts
+python3 scripts/dev.py web
+npm --prefix web run preview
+```
+
+The static build in `web/dist` uses the synthetic preview by default. Select another local snapshot with
+`REGISTRY_SNAPSHOT=/absolute/path/to/snapshot npm --prefix web run build`. The directory must contain
+`v0/index.json` and the corresponding generation under `v0/builds/`. The build reads files locally and
+checks their schema, SHA-256 links, identities, timestamps and latest artifact summaries before rendering.
+The unsigned preview does not authenticate the publisher or enforce expiry. Do not use it for deployment decisions.
+
 ## Development
 
 For the repository checks, use Go 1.27 or later and Python 3.12 or later.

@@ -1,0 +1,123 @@
+---
+import { loadSnapshot } from '../lib/snapshot';
+import '../workspace.css';
+
+const { index, products, releases } = loadSnapshot();
+const platformName = (os: string) => os === 'macos' ? 'macOS' : 'Windows';
+const targets = products.flatMap(view => view.channels.flatMap(channel =>
+  channel.latest.map(entry => ({ product: view.product, channel: channel.id, entry }))));
+const date = (utc: string) => new Date(utc).toLocaleString('en-GB', {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+});
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Snapshot preview · Open App Update Registry</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg aria-hidden="true" viewBox="0 0 32 34" width="30" height="32">
+          <path fill="#285880" d="m1 23 15-8 15 8v3l-15 8-15-8z"/>
+          <path fill="#6699bc" d="m1 15 15-8 15 8v3l-15 8-15-8z"/>
+          <path fill="#dfaa58" d="M1 8 16 0l15 8v3l-15 8-15-8z"/>
+        </svg>
+        <div><h1>Open App Update Registry</h1><span>Snapshot viewer</span></div>
+      </div>
+      <div class="generation">Generation {index.sequence} <span>·</span> {date(index.generated_at)}</div>
+      <strong class="warning">Unsigned preview</strong>
+      <button id="theme" aria-label="Toggle colour theme" title="Toggle colour theme">◐</button>
+    </header>
+    <main>
+      <section class="workspace" aria-labelledby="snapshot">
+        <div class="toolbar">
+          <div class="segments" role="group" aria-label="Snapshot view">
+            <button aria-pressed="true" data-tab="files">Artifacts</button>
+            <button aria-pressed="false" data-tab="snapshot-info">Snapshot</button>
+          </div>
+          <span>{products.length} {products.length === 1 ? 'product' : 'products'} · {releases.size} {releases.size === 1 ? 'release' : 'releases'}</span>
+        </div>
+        <div class="sheet" id="files">
+          <div class="intro">
+            <h2 id="snapshot">Latest artifacts</h2>
+            <p>Select a file to inspect its SHA-256 and recorded checks.</p>
+          </div>
+          <div class="grid labels" aria-hidden="true"><span>Application</span><span>Platform</span><span>Version</span><span>File</span></div>
+          {targets.map(({product, channel, entry}, i) => (
+            <button class="grid row" aria-pressed={i === 0} data-target={i} aria-controls="inspector">
+              <span class="app"><b>{product.name}</b><small>{product.vendor.name}</small></span>
+              <span>{platformName(entry.platform)}<small>{entry.arch}</small></span>
+              <span>{entry.version}<small>{channel}</small></span>
+              <span class="tag">{entry.artifact}</span>
+            </button>
+          ))}
+          {!targets.length && <p class="empty">This snapshot has no latest artifacts.</p>}
+        </div>
+        <div class="sheet intro" id="snapshot-info" hidden>
+          <h2>Generation {index.sequence}</h2>
+          <p>Built {index.generated_at} · Expires {index.expires_at}</p>
+          <p>The Index pins the product views and freshness file. Each product version pins its release view.
+          These links check consistency within the preview. The publisher’s identity is unverified.</p>
+        </div>
+        <p class="note">For inspection only. This unsigned snapshot cannot establish whether a download is safe.</p>
+      </section>
+      <aside id="inspector" aria-label="Artifact inspector" tabindex="-1" aria-live="polite">
+        {targets.map(({product, entry}, i) => (
+          <article hidden={i !== 0}>
+            <h3>Selection</h3>
+            <h2>{product.name}</h2>
+            <p>{platformName(entry.platform)} · {entry.arch} · {entry.artifact}</p>
+            <section>
+              <h3>File identity</h3>
+              <dl>
+                <div><dt>Version</dt><dd>{entry.version}</dd></div>
+                <div><dt>Revision</dt><dd>{entry.revision}</dd></div>
+                <div><dt>Latest by</dt><dd>{entry.basis === 'computed' ? 'Version order' : 'Vendor marker'}</dd></div>
+              </dl>
+              <b>SHA-256</b>
+              <code>{entry.sha256}</code>
+            </section>
+            <section>
+              <h3>Recorded checks</h3>
+              <dl>
+                {Object.entries(entry.checks).map(([name, result]) =>
+                  <div><dt>{name.replaceAll('_', ' ')}</dt><dd class:list={['status', result]}>{result}</dd></div>)}
+              </dl>
+              {!Object.keys(entry.checks).length && <p>No checks recorded for this file.</p>}
+            </section>
+            <section>
+              <h3>Flags</h3>
+              {entry.flags.length ? entry.flags.map(flag => <span class="tag">{flag.replaceAll('_', ' ')}</span>) : <p>No flags recorded.</p>}
+            </section>
+          </article>
+        ))}
+        {!targets.length && <p>No file selected.</p>}
+      </aside>
+    </main>
+    <script>
+      const rows = document.querySelectorAll<HTMLButtonElement>('[data-target]');
+      const details = document.querySelectorAll('article');
+      rows.forEach((row, i) => row.addEventListener('click', () => {
+        rows.forEach(r => r.setAttribute('aria-pressed', String(r === row)));
+        details.forEach((panel, j) => { panel.hidden = j !== i; });
+        if (matchMedia('(max-width: 720px)').matches) document.querySelector('aside')?.focus();
+      }));
+      const tabs = document.querySelectorAll<HTMLButtonElement>('[data-tab]');
+      tabs.forEach(tab => tab.addEventListener('click', () => {
+        tabs.forEach(t => {
+          document.getElementById(t.dataset.tab!)!.hidden = t !== tab;
+          t.setAttribute('aria-pressed', String(t === tab));
+        });
+      }));
+      document.getElementById('theme')!.addEventListener('click', () => {
+        const root = document.documentElement;
+        const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        root.dataset.theme = dark ? 'light' : 'dark';
+      });
+    </script>
+  </body>
+</html>
