@@ -38,6 +38,18 @@ The static build in `web/dist` uses the synthetic preview by default. Select ano
 checks their schema, SHA-256 links, identities, timestamps and latest artifact summaries before rendering.
 The unsigned preview does not authenticate the publisher or enforce expiry. Do not use it for deployment decisions.
 
+### Read the static JSON API
+
+Open [the example Index](contract/preview/v0/index.json) or request `v0/index.json` from the site root.
+Under `v0/builds/{sequence}/`, read the freshness file and ProductViews listed in the Index.
+Follow each ProductView version line to its ReleaseView under that same generation directory.
+For the sample, one release is at `v0/builds/42/google/chrome/stable/140.0.1000.50.json`.
+The static API serves the original bytes. The browser uses a separate `search.json` for catalogue filtering.
+
+For a project site, run `npm --prefix web run build -- --base /open-app-update-registry/`.
+After the website checks, run `python3 scripts/dev.py browser` to install the pinned Chromium browser
+and test both hosting paths against a temporary local server.
+
 ## Development
 
 For the repository checks, use Go 1.27 or later and Python 3.12 or later.

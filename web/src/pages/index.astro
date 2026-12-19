@@ -1,11 +1,19 @@
 ---
 import { loadSnapshot } from '../lib/snapshot';
+import { catalogue, listTargets } from '../lib/catalogue';
 import '../workspace.css';
 
 const { index, products, releases } = loadSnapshot();
 const platformName = (os: string) => os === 'macos' ? 'macOS' : 'Windows';
-const targets = products.flatMap(view => view.channels.flatMap(channel =>
-  channel.latest.map(entry => ({ product: view.product, channel: channel.id, entry }))));
+const targets = listTargets(products);
+const rows = catalogue(products);
+const options = [
+  { key: 'platform', label: 'Platform', values: rows.map(row => row.platform) },
+  { key: 'vendor', label: 'Vendor', values: rows.map(row => row.vendor) },
+  { key: 'category', label: 'Category', values: rows.flatMap(row => row.categories) },
+  { key: 'channel', label: 'Channel', values: rows.map(row => row.channel) },
+];
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const date = (utc: string) => new Date(utc).toLocaleString('en-GB', {
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
 });
@@ -46,6 +54,19 @@ const date = (utc: string) => new Date(utc).toLocaleString('en-GB', {
             <h2 id="snapshot">Latest artifacts</h2>
             <p>Select a file to inspect its SHA-256 and recorded checks.</p>
           </div>
+          <form role="search" data-index={base + 'search.json'}>
+            <input type="search" aria-label="Search applications" name="q" placeholder="Search applications" />
+            {options.map(({key, label, values}) => (
+              <select name={key} aria-label={label}>
+                <option value="">{label}</option>
+                {[...new Set(values)].sort().map(value => (
+                  <option value={value}>{key === 'platform' ? platformName(value) : value}</option>
+                ))}
+              </select>
+            ))}
+            <button type="reset">Reset</button>
+          </form>
+          <p class="empty" role="status" id="no-results" hidden>No matching artifacts.</p>
           <div class="grid labels" aria-hidden="true"><span>Application</span><span>Platform</span><span>Version</span><span>File</span></div>
           {targets.map(({product, channel, entry}, i) => (
             <button class="grid row" aria-pressed={i === 0} data-target={i} aria-controls="inspector">
@@ -59,6 +80,7 @@ const date = (utc: string) => new Date(utc).toLocaleString('en-GB', {
         </div>
         <div class="sheet intro" id="snapshot-info" hidden>
           <h2>Generation {index.sequence}</h2>
+          <a href={base + 'v0/index.json'}>View Index JSON</a>
           <p>Built {index.generated_at} · Expires {index.expires_at}</p>
           <p>The Index pins the product views and freshness file. Each product version pins its release view.
           These links check consistency within the preview. The publisher’s identity is unverified.</p>
@@ -99,13 +121,42 @@ const date = (utc: string) => new Date(utc).toLocaleString('en-GB', {
       </aside>
     </main>
     <script>
+      import { matches, type SearchRow } from '../lib/catalogue';
       const rows = document.querySelectorAll<HTMLButtonElement>('[data-target]');
       const details = document.querySelectorAll('article');
-      rows.forEach((row, i) => row.addEventListener('click', () => {
-        rows.forEach(r => r.setAttribute('aria-pressed', String(r === row)));
+      function select(i: number) {
+        rows.forEach((row, j) => row.setAttribute('aria-pressed', String(i === j)));
         details.forEach((panel, j) => { panel.hidden = j !== i; });
+      }
+      rows.forEach((row, i) => row.addEventListener('click', () => {
+        select(i);
         if (matchMedia('(max-width: 720px)').matches) document.querySelector('aside')?.focus();
       }));
+      const form = document.querySelector('form')!;
+      const message = document.getElementById('no-results')!;
+      form.addEventListener('submit', event => event.preventDefault());
+      async function setupSearch() {
+        const response = await fetch(form.dataset.index!);
+        if (!response.ok) throw new Error('Cannot load catalogue');
+        const index: SearchRow[] = await response.json();
+        if (index.length !== rows.length) throw new Error('Catalogue length mismatch');
+        function filter() {
+          const filters = new FormData(form);
+          rows.forEach((row, i) => { row.hidden = !matches(index[i], filters); });
+          const first = Array.from(rows).findIndex(row => !row.hidden);
+          message.hidden = first !== -1 || !rows.length;
+          select(first);
+        }
+        form.addEventListener('input', filter);
+        // The reset event fires before the browser restores the form controls.
+        form.addEventListener('reset', () => requestAnimationFrame(filter));
+        filter();
+      }
+      setupSearch().catch(() => {
+        form.hidden = true;
+        message.textContent = 'Search unavailable. Showing all artifacts.';
+        message.hidden = false;
+      });
       const tabs = document.querySelectorAll<HTMLButtonElement>('[data-tab]');
       tabs.forEach(tab => tab.addEventListener('click', () => {
         tabs.forEach(t => {
