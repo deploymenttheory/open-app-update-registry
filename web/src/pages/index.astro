@@ -1,7 +1,7 @@
 ---
 import { loadSnapshot } from '../lib/snapshot';
 import { catalogue, listTargets } from '../lib/catalogue';
-import '../workspace.css';
+import Workspace from '../layouts/Workspace.astro';
 
 const { index, products, releases } = loadSnapshot();
 const platformName = (os: string) => os === 'macos' ? 'macOS' : 'Windows';
@@ -14,32 +14,8 @@ const options = [
   { key: 'channel', label: 'Channel', values: rows.map(row => row.channel) },
 ];
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-const date = (utc: string) => new Date(utc).toLocaleString('en-GB', {
-  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
-});
 ---
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex" />
-    <title>Snapshot preview · Open App Update Registry</title>
-  </head>
-  <body>
-    <header>
-      <div class="brand">
-        <svg aria-hidden="true" viewBox="0 0 32 34" width="30" height="32">
-          <path fill="#285880" d="m1 23 15-8 15 8v3l-15 8-15-8z"/>
-          <path fill="#6699bc" d="m1 15 15-8 15 8v3l-15 8-15-8z"/>
-          <path fill="#dfaa58" d="M1 8 16 0l15 8v3l-15 8-15-8z"/>
-        </svg>
-        <div><h1>Open App Update Registry</h1><span>Snapshot viewer</span></div>
-      </div>
-      <div class="generation">Generation {index.sequence} <span>·</span> {date(index.generated_at)}</div>
-      <strong class="warning">Unsigned preview</strong>
-      <button id="theme" aria-label="Toggle colour theme" title="Toggle colour theme">◐</button>
-    </header>
+<Workspace index={index} title="Snapshot preview">
     <main>
       <section class="workspace" aria-labelledby="snapshot">
         <div class="toolbar">
@@ -69,13 +45,16 @@ const date = (utc: string) => new Date(utc).toLocaleString('en-GB', {
           <p class="empty" role="status" id="no-results" hidden>No matching artifacts.</p>
           <div class="grid labels" aria-hidden="true"><span>Application</span><span>Platform</span><span>Version</span><span>File</span></div>
           {targets.map(({product, channel, entry}, i) => (
-            <button class="grid row" aria-pressed={i === 0} data-target={i} aria-controls="inspector">
-              <span class="app"><b>{product.name}</b><small>{product.vendor.name}</small></span>
+            <div class="grid row target" data-target={i}>
+              <span class="app"><a href={base+'products/'+product.id+'/'}><b>{product.name}</b></a><small>{product.vendor.name}</small></span>
               <span>{platformName(entry.platform)}<small>{entry.arch}</small></span>
               <span>{entry.version}<small>{channel}</small></span>
-              <span class="tag">{entry.artifact}</span>
-            </button>
+              <button class="tag" aria-pressed={i === 0} aria-controls="inspector" aria-label={'Inspect ' + product.name + ' ' + entry.artifact}>{entry.artifact}</button>
+            </div>
           ))}
+          {products.filter(p => !p.channels.some(c => c.latest.length)).map(({product}) =>
+            <p class="empty"><a href={base+'products/'+product.id+'/'}>{product.name || product.id}</a> · No latest artifact</p>
+          )}
           {!targets.length && <p class="empty">This snapshot has no latest artifacts.</p>}
         </div>
         <div class="sheet intro" id="snapshot-info" hidden>
@@ -95,6 +74,7 @@ const date = (utc: string) => new Date(utc).toLocaleString('en-GB', {
             <p>{platformName(entry.platform)} · {entry.arch} · {entry.artifact}</p>
             <section>
               <h3>File identity</h3>
+              <a href={base + 'products/' + entry.release.slice(0,-5) + '/'}>Release details</a>
               <dl>
                 <div><dt>Version</dt><dd>{entry.version}</dd></div>
                 <div><dt>Revision</dt><dd>{entry.revision}</dd></div>
@@ -122,13 +102,13 @@ const date = (utc: string) => new Date(utc).toLocaleString('en-GB', {
     </main>
     <script>
       import { matches, type SearchRow } from '../lib/catalogue';
-      const rows = document.querySelectorAll<HTMLButtonElement>('[data-target]');
+      const rows = document.querySelectorAll<HTMLElement>('[data-target]');
       const details = document.querySelectorAll('article');
       function select(i: number) {
-        rows.forEach((row, j) => row.setAttribute('aria-pressed', String(i === j)));
+        rows.forEach((row, j) => row.querySelector('button')!.setAttribute('aria-pressed', String(i === j)));
         details.forEach((panel, j) => { panel.hidden = j !== i; });
       }
-      rows.forEach((row, i) => row.addEventListener('click', () => {
+      rows.forEach((row, i) => row.querySelector('button')!.addEventListener('click', () => {
         select(i);
         if (matchMedia('(max-width: 720px)').matches) document.querySelector('aside')?.focus();
       }));
@@ -164,11 +144,5 @@ const date = (utc: string) => new Date(utc).toLocaleString('en-GB', {
           t.setAttribute('aria-pressed', String(t === tab));
         });
       }));
-      document.getElementById('theme')!.addEventListener('click', () => {
-        const root = document.documentElement;
-        const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-        root.dataset.theme = dark ? 'light' : 'dark';
-      });
     </script>
-  </body>
-</html>
+</Workspace>

@@ -1,0 +1,132 @@
+---
+import Identifiers from '../../components/Identifiers.astro';
+import Workspace from '../../layouts/Workspace.astro';
+import { loadSnapshot } from '../../lib/snapshot';
+
+export function getStaticPaths() {
+  const { index, products, releases } = loadSnapshot();
+  return products.flatMap(view => {
+    const pages = view.channels.flatMap(channel => channel.versions.map(line => ({
+      params: {id: line.release.slice(0,-5)},
+      props: {index, view, release: releases.get(line.release), path: line.release},
+    })));
+    return [{params:{id:view.product.id}, props:{index, view, release:undefined, path:view.product.id+'.json'}}, ...pages];
+  });
+}
+const { index, view, release, path } = Astro.props;
+const { product } = view;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const jsonURL = base + 'v0/builds/' + index.sequence + '/' + path;
+const platform = (os: string) => os === 'macos' ? 'macOS' : 'Windows';
+const title = product.name || product.id;
+---
+<Workspace index={index} title={release ? title+' '+release.version : title}>
+  <main>
+    <section class="workspace">
+      <div class="toolbar">
+        <a href={release ? base+'products/'+product.id+'/' : base}>← {release ? title : 'Catalogue'}</a>
+        <a class="resource" href={jsonURL}>{release ? 'ReleaseView' : 'ProductView'} JSON</a>
+      </div>
+      <div class="sheet intro">
+        <h2>{title} {release?.version}</h2>
+        {release ? <p>{release.channel} · Revision {release.revision.number} · First seen {release.first_seen}</p>
+          : <><p>{product.vendor?.name} · {product.id}</p><p>{product.summary}</p></>}
+      </div>
+      {!release && !view.channels.length && <p>No releases recorded.</p>}
+      {release ? <>
+        <div class="sheet">
+          <h3 class="intro">Artifacts</h3>
+          {release.artifacts.map((a,i) => (
+            <button class="grid row" data-artifact aria-pressed={i===0} aria-controls="inspector">
+              <b>{platform(a.platform)}</b><span>{a.arch}</span><span>{a.id}</span>
+              <span class="tag">{a.type.toUpperCase()}</span>
+            </button>
+          ))}
+        </div>
+        <div class="sheet intro">
+          <h3>Notices</h3>
+          {!release.notices.length && <p>No notices recorded.</p>}
+          {release.notices.map(notice => <pre>{JSON.stringify(notice,null,2)}</pre>)}
+        </div>
+      </> : view.channels.map(channel => (
+        <div class="sheet">
+          <h3 class="intro">{channel.id} · Version history</h3>
+          {!channel.versions.length && <p class="empty">No releases recorded.</p>}
+          {channel.versions.map(line => (
+            <div class="grid row">
+              <a href={base+'products/'+line.release.slice(0,-5)+'/'}>{line.version}</a>
+              <span>{line.first_seen.slice(0,10)}</span>
+              <span>{line.platforms.map(platform).join(', ')}</span>
+              <a href={base+'v0/builds/'+index.sequence+'/'+line.release}>JSON</a>
+            </div>
+          ))}
+        </div>
+      ))}
+    </section>
+    <aside id="inspector" tabindex="-1" aria-live="polite" aria-label="Inspector">
+      {release ? release.artifacts.map((a,i) => (
+        <article hidden={i!==0}>
+          <h3>File identity</h3>
+          <h2>{platform(a.platform)} · {a.arch}</h2>
+          <p>{a.id} · {a.first_seen}</p>
+          {a.flags.includes('unavailable') && <strong class="status fail">File unavailable</strong>}
+          {a.flags.includes('withdrawn') && <strong class="status fail">Withdrawn</strong>}
+          {a.obtain === 'vendor_portal' && <p>Obtain through the vendor portal.</p>}
+          <code>{a.digests.sha256}</code>
+          <button class="copy" data-pin={a.digests.sha256}>Copy SHA-256</button>
+          <span role="status"></span>
+          <section>
+            <h3>Recorded checks</h3>
+            {!Object.keys(a.checks).length && <p>No checks recorded for this file.</p>}
+            {Object.entries(a.checks).map(([name, check]) => (
+              <details>
+                <summary>{name.replaceAll('_',' ')} <b class:list={['status',check.result]}>{check.result}</b></summary>
+                <pre>{JSON.stringify(check,null,2)}</pre>
+              </details>
+              <small>Last checked {a.last_checked_at[name]}</small>
+            ))}
+          </section>
+          <section>
+            <h3>Sources</h3>
+            {a.sources.map(source => <div class="source"><b>{source.source}</b> {source.version}<p>{source.ref}</p><small>{source.seen_at}</small></div>)}
+          </section>
+          <section>
+            <h3>Flags</h3>
+            {a.flags.length ? a.flags.map(flag => <span class="tag">{flag.replaceAll('_',' ')}</span>) : <p>No flags recorded.</p>}
+          </section>
+        </article>
+      )) : <>
+        <h3>Product</h3>
+        <h2>{title}</h2>
+        <p>{product.id}</p>
+        <section>
+          <h3>Identifiers</h3>
+          {Object.entries(product.platforms ?? {}).map(([os, block]) => (
+            <details open><summary>{platform(os)}</summary><Identifiers values={block.identity} /></details>
+          ))}
+          {product.external && <details><summary>Catalogues</summary><Identifiers values={product.external} /></details>}
+        </section>
+      </>}
+    </aside>
+  </main>
+</Workspace>
+<script>
+  const buttons = document.querySelectorAll('[data-artifact]');
+  const panels = document.querySelectorAll('aside article');
+  buttons.forEach((button,i) => button.addEventListener('click', () => {
+    buttons.forEach(b => b.setAttribute('aria-pressed',String(b===button)));
+    panels.forEach((p,j) => p.toggleAttribute('hidden', i!==j));
+    if (matchMedia('(max-width: 720px)').matches) document.querySelector('aside')?.focus();
+  }));
+  document.querySelectorAll<HTMLButtonElement>('[data-pin]').forEach(button => {
+    button.addEventListener('click', async () => {
+      const status = button.nextElementSibling!;
+      try {
+        await navigator.clipboard.writeText(button.dataset.pin!);
+        status.textContent = 'Copied';
+      } catch {
+        status.textContent = 'Select the digest above to copy it manually.';
+      }
+    });
+  });
+</script>

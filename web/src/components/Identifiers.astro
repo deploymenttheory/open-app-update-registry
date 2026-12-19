@@ -1,0 +1,17 @@
+---
+interface Props { values: Record<string, (string | Record<string,string>)[]> }
+const { values } = Astro.props;
+const labels:Record<string,string> = {
+  bundle_ids:'Bundle IDs', pkg_ids:'Package IDs', arp:'Windows uninstall entries',
+  upgrade_codes:'Upgrade codes', msix_family_names:'MSIX family names', overlaps:'Shared identities',
+  cask:'Homebrew Cask', chocolatey:'Chocolatey', winget:'WinGet', scoop:'Scoop', cpe:'CPE',
+};
+---
+<dl class="identifiers">
+  {Object.entries(values).map(([field, entries]) => (
+    <Fragment>
+      <dt>{labels[field] ?? field}</dt>
+      {entries.map(entry => <dd>{typeof entry === 'string' ? entry : Object.values(entry).join(' · ')}</dd>)}
+    </Fragment>
+  ))}
+</dl>
