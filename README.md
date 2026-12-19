@@ -44,7 +44,12 @@ Open [the example Index](contract/preview/v0/index.json) or request `v0/index.js
 Under `v0/builds/{sequence}/`, read the freshness file and ProductViews listed in the Index.
 Follow each ProductView version line to its ReleaseView under that same generation directory.
 For the sample, one release is at `v0/builds/42/google/chrome/stable/140.0.1000.50.json`.
-The static API serves the original bytes. The browser uses a separate `search.json` for catalogue filtering.
+The static API serves the original bytes.
+Open `api/` in the preview to follow the local links. Select a product name in the catalogue to see
+its version history, then select a release to inspect each file and copy its SHA-256. The release
+page shows the selected file’s sources, check times and flags. Portal-only records provide a digest
+for independent comparison after authorised acquisition.
+The browser uses a separate `search.json` for catalogue filtering.
 
 For a project site, run `npm --prefix web run build -- --base /open-app-update-registry/`.
 After the website checks, run `python3 scripts/dev.py browser` to install the pinned Chromium browser

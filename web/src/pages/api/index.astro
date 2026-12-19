@@ -1,0 +1,38 @@
+---
+import Workspace from '../../layouts/Workspace.astro';
+import { loadSnapshot } from '../../lib/snapshot';
+const { index, products } = loadSnapshot();
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const generation = base+'v0/builds/'+index.sequence+'/';
+const example = products.find(p => p.channels.some(c => c.versions.length)) ?? products[0];
+const line = example?.channels.flatMap(c => c.versions)[0];
+const links = [
+  ['Index', base+'v0/index.json'],
+  ['Freshness', generation+index.freshness.path],
+  ...(example ? [['ProductView',generation+example.product.id+'.json']] : []),
+  ...(line ? [['ReleaseView',generation+line.release]] : []),
+];
+---
+<Workspace index={index} title="JSON API">
+  <main>
+    <section class="workspace">
+      <div class="toolbar"><a href={base}>← Catalogue</a></div>
+      <div class="sheet intro">
+        <h2>Read the JSON API</h2>
+        <p>Use GET to read these static resources. Each link opens the original JSON for this generation.</p>
+      </div>
+      <div class="sheet">
+        {links.map(([kind,url]) => <div class="endpoint"><a href={url}>{kind} JSON</a><code>GET {url}</code></div>)}
+      </div>
+    </section>
+    <aside>
+      <h3>Verification</h3>
+      <p>This unsigned preview cannot establish publisher identity, authenticity or currency.</p>
+      <section><h3>Follow the digests</h3>
+        <p>Read the Index. Check the ProductView and freshness file against their SHA-256 digests in the Index.</p>
+        <p>Use the matching ProductView version line to find and check the ReleaseView. Resolve all paths against the generation base.</p>
+        <p>Hash canonical JSON using RFC 8785. An artifact digest covers the original file bytes.</p>
+      </section>
+    </aside>
+  </main>
+</Workspace>

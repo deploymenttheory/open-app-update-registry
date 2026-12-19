@@ -20,18 +20,20 @@ type Channel = {
   id: string; latest: Latest[];
   versions: {version: string; release: string; sha256: string; first_seen: string; platforms: string[]}[];
 };
+type Identifiers = Record<string,(string | Record<string,string>)[]>;
 type Product = Timed & {
-  product: {id: string; name: string; vendor: { name: string }; summary?: string; aliases?: string[]; categories?: string[]};
+  product: {id: string; name: string; vendor: { name: string }; summary?: string; aliases?: string[]; categories?: string[];
+    platforms?: Record<string,{identity:Identifiers}>; external?: Identifiers};
   channels: Channel[];
 };
 type Evidence = { checked_at: string; result: string; subject: {sha256: string} };
 type Artifact = Target & {
-  id: string; digests: {sha256: string}; checks: Record<string, Evidence>;
+  id: string; type: string; first_seen: string; sources: {source:string; ref:string; version?:string; seen_at:string}[]; digests: {sha256: string}; checks: Record<string, Evidence>;
   last_checked_at: Record<string, string>;
 };
 type Release = Timed & {
   product: string; channel: string; version: string; revision: {number: number};
-  artifacts: Artifact[]; first_seen: string;
+  artifacts: Artifact[]; first_seen: string; notices: unknown[];
 };
 type Documents = { Index: Index; ProductView: Product; ReleaseView: Release; FreshnessMap: Record<string, string> };
 
