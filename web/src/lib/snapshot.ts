@@ -21,7 +21,7 @@ type Channel = {
   versions: {version: string; release: string; sha256: string; first_seen: string; platforms: string[]}[];
 };
 type Product = Timed & {
-  product: {id: string; name: string; vendor: { name: string }; summary?: string};
+  product: {id: string; name: string; vendor: { name: string }; summary?: string; aliases?: string[]; categories?: string[]};
   channels: Channel[];
 };
 type Evidence = { checked_at: string; result: string; subject: {sha256: string} };

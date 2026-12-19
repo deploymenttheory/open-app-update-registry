@@ -289,6 +289,9 @@ jobs:
       - name: Validate and build the site offline
         run: python3 scripts/dev.py web
 
+      - name: Check static HTTP resources and browser filters
+        run: python3 scripts/dev.py browser
+
   # The only CI check branch protection needs, whatever jobs are added above.
   ci-passed:
     name: CI passed

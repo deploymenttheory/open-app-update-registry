@@ -73,3 +73,14 @@ code { display: block; margin-top: 6px; padding: 10px; background: var(--canvas)
   .labels { display: none; }
   aside { border: none; border-top: 1px solid var(--line); }
 }
+[hidden] { display: none !important; }
+form { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 16px; }
+input, select, form button { padding: 7px 10px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); font: inherit; min-width: 0; }
+form input { flex: 1 1 190px; }
+select { flex: 1 1 90px; max-width: 100%; }
+form button, a { color: var(--blue); }
+@media (max-width: 720px) {
+  form { padding: 0 16px 14px; }
+  form input { flex-basis: 100%; }
+  select { flex-basis: 42%; }
+}

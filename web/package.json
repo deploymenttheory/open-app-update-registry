@@ -9,7 +9,9 @@
     "test": "tsc --noEmit && tsx --test test/*.test.ts",
     "build": "astro build",
     "dev": "astro dev",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "browser:install": "playwright install --with-deps chromium",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@types/node": "22.20.8",
@@ -23,5 +25,8 @@
   },
   "overrides": {
     "css-what": "8.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
   }
 }
