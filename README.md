@@ -1,61 +1,37 @@
-# Template
+# Open App Update Registry
 
-Describe this project in a sentence or two.
+Find the files associated with a macOS or Windows application release and inspect the evidence behind each SHA-256 digest.
+The [v0 specification](docs/schema-v0.md) and [schema examples](docs/v0/cases.json) are available for review.
+The sample data is synthetic. No production registry is published here.
 
-<!-- template:start -->
-> [!NOTE]
-> This is the starting point for new Deployment Theory repositories written in Go, with supporting scripts in Python. `bootstrap.py` removes this section.
+## Check the schema examples
 
-## Create a repository
+Use Node.js 22 or later and npm. From the repository root run
 
-1. [Generate a repository](https://github.com/deploymenttheory/Template/generate) and clone it.
-2. Create a branch, then preview the setup:
-
-   ```bash
-   git switch -c build/set-up-repository
-   python3 scripts/bootstrap.py --kind library --package mypackage
-   ```
-
-3. If the preview looks right, run it again with `--apply`. This edits the files and changes the GitHub settings.
-4. Run `make tools check`, commit, and open a pull request titled `build: set up repository`, which does not trigger a release.
-
-Use `--kind cli` for a program. It keeps `cmd/` and the GoReleaser configuration, so every release gets binaries. Use `--kind library` for a module that other code imports.
-
-Changing settings needs the [GitHub CLI](https://cli.github.com), signed in as a repository administrator. After setup, `main` accepts only pull requests that pass their checks. Some settings do not work on private repositories without a paid plan; the script lists any that failed and can be run again.
-
-Not using Azure DevOps? Delete `.azuredevops/` and `.pipelines/`.
-
-<!-- template:end -->
-## Develop
-
-You need Go, at least the version in [`go.mod`](go.mod), and Python 3.12 or later.
-
-```bash
-python3 -m venv .venv && source .venv/bin/activate
-make tools   # install the pinned linters
-make check   # run everything CI runs on your code
+```sh
+npm --prefix contract ci --ignore-scripts
+npm --prefix contract test
 ```
 
-`make fmt` formats the code. `make help` lists the other commands. On Windows, use `python scripts/dev.py` in place of `make`.
+The tests work offline once dependencies are installed. They accept 27 valid documents and reject 59 invalid mutations.
+The [preview index](contract/preview/v0/index.json) pins the ProductView and freshness file by SHA-256.
+Each version in the ProductView pins its ReleaseView. The example URLs and binary digests
+are illustrative. Never use them to download or verify software.
 
-## Pipelines
+Read [Validating registry data](docs/v0/validation.md) for the optional Python checks, or see the
+[glossary](GLOSSARY.md) and [publication decision](docs/adr/0001-static-publication.md).
+The registry records file metadata. It leaves installation and deployment to consumers.
 
-| Workflow | When | What |
-| --- | --- | --- |
-| [CI](.github/workflows/ci.yml) | Pull requests, `main` | Lints, builds and tests the Go and Python code, and lints workflows and docs |
-| [PR Title Validation](.github/workflows/pr-title-validation.yml) | Pull requests | Checks that the title can be used in the changelog |
-| [Dependency Review](.github/workflows/dependency-review.yml) | Pull requests | Blocks new dependencies with known vulnerabilities |
-| [Security](.github/workflows/security.yml) | Pull requests, `main`, weekly | Runs `govulncheck` and CodeQL |
-| [release-please](.github/workflows/release-please.yml) | `main` | Keeps a release pull request open, and tags the release when it merges |
-| [Release binaries](.github/workflows/release.yml) | After a release | Builds and attaches binaries if there is a `.goreleaser.yaml` |
-| [Stale issues](.github/workflows/stale.yml) | Daily | Closes issues after 37 days without activity |
+## Development
 
-Pull requests run only the CI jobs that their changes can affect. [`.pipelines/`](.pipelines) runs the same checks in Azure DevOps.
+For the repository checks, use Go 1.27 or later and Python 3.12 or later.
 
-## Contribute
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+make tools
+make check
+python3 scripts/dev.py contract
+```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as described in [SECURITY.md](SECURITY.md).
-
-## License
-
-[MIT](LICENSE)
+See [the documentation](docs/README.md), [contributing guide](CONTRIBUTING.md), [security policy](SECURITY.md) and [MIT licence](LICENSE).

@@ -4,7 +4,7 @@
 
 The public registry lets a consumer obtain a specific macOS or Windows artifact and verify its bytes. A gated release provides a digest for independent comparison after authorised acquisition. Installation, deployment policy, vulnerability assessment and public binary caching are outside v0.
 
-The [Draft 2020-12 schema](v0/registry.schema.json) defines the wire format. The rules below define how records relate to one another over time. The [conformance guide](v0/conformance.md) includes offline examples and expected collector and client behaviour. These describe a protocol, not a deployed service.
+The [Draft 2020-12 schema](v0/registry.schema.json) defines the wire format. The rules below define how records relate to one another over time. The [validation guide](v0/validation.md) includes offline examples and expected collector and client behaviour. These describe a protocol, not a deployed service.
 
 ## Decisions
 
@@ -696,7 +696,7 @@ Use Sigstore’s public service and keyless GitHub Actions identity. A signature
 
 ## Go types
 
-The following sketch illustrates decoding. The [JSON Schema](v0/registry.schema.json) is normative for shape. Generate implementation types from it and validate the full JSON first. Apply the [cross-record checks](v0/conformance.md) before accepting state. Pointers preserve optional zero values. Do not re-marshal a Go struct to reconstruct signed bytes.
+The following sketch illustrates decoding. The [JSON Schema](v0/registry.schema.json) is normative for shape. Generate implementation types from it and validate the full JSON first. Apply the [cross-record checks](v0/validation.md) before accepting state. Pointers preserve optional zero values. Do not re-marshal a Go struct to reconstruct signed bytes.
 
 ```go
 package schema

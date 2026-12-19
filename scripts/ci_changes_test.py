@@ -26,6 +26,8 @@ class DecideTest(unittest.TestCase):
             "go.sum",
             ".golangci.yml",
             "internal/schema.json",
+            "docs/v0/registry.schema.json",
+            "docs/v0/cases.json",
             "a/testdata/b.md",
         ):
             with self.subTest(name=name):

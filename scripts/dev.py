@@ -138,6 +138,11 @@ def vuln(args: argparse.Namespace) -> None:
         run("go", "run", GOVULNCHECK, "./...")
 
 
+def contract(_args: argparse.Namespace) -> None:
+    """Check the public schema examples using the locked Node dependencies."""
+    run("npm", "--prefix", "contract", "test")
+
+
 def check(args: argparse.Namespace) -> None:
     """Run lint, build, test and vuln."""
     for step in (lint, build, test, vuln):
@@ -150,7 +155,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
-    for step in (tools, lint, fmt, build, test, vuln, check):
+    for step in (tools, lint, fmt, build, test, vuln, contract, check):
         command = commands.add_parser(step.__name__, help=step.__doc__, description=step.__doc__)
         command.set_defaults(step=step)
         command.add_argument(

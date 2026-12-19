@@ -1,8 +1,14 @@
-# Registry v0 conformance
+# Validating registry data
 
 The [specification](../schema-v0.md) defines the behaviour of a registry. The [bundled JSON Schema](registry.schema.json) has one dispatch rule over the seven kinds, with supporting definitions in `$defs`. Validate a whole document against the root. Use the definitions for diagnostics and code generation. `FreshnessMap` describes the freshness file, which is not a document kind.
 
-## Check the fixtures
+## Run the schema tests
+
+Use Node.js 22 or later. Run `npm --prefix contract ci --ignore-scripts` once to install the locked dependencies.
+Run `npm --prefix contract test` offline to check the documents, mutations, and the four committed preview files.
+After intentionally revising the linked examples, run `npm --prefix contract run preview`, review the generated JSON and repeat the tests.
+
+## Check the fixtures with Python
 
 [Cases](cases.json) contains independent examples and one snapshot. The snapshot consists of `product`, `release`, the checks embedded in `release_view`, `product_view`, `index` and the freshness file under `auxiliary`. The withdrawal and
 replacement are later events. The product and artifact identifiers are illustrative. The fixture hashes for the documents are linked, while the binary digests, inventory roots and Git commit are placeholders.
@@ -109,7 +115,7 @@ print(len(valid), "documents accepted,", len(cases["invalid"]), "mutations rejec
 PY
 ```
 
-Each invalid case starts with a fresh copy of the named valid example. Walk the path through object keys and zero-based array positions. Assign the supplied value, or delete the final key when no value is given. The result must fail structural validation. The example corpus does not include live signatures, actual vendor binaries or real publication endpoints.
+Each invalid case starts with a fresh copy of the named valid example. Walk the path through object keys and zero-based array positions. Assign the supplied value, or delete the final key when no value is given. The result must fail structural validation. The examples do not include live signatures, actual vendor binaries or real publication endpoints.
 
 ## Semantic validation
 
