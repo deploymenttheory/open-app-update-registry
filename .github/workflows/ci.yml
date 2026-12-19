@@ -260,10 +260,39 @@ jobs:
       - name: Validate examples and preview offline
         run: python3 scripts/dev.py contract
 
+  web:
+    name: Static website
+    env:
+      ASTRO_TELEMETRY_DISABLED: "1"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Install locked test dependencies
+        run: npm --prefix web ci --ignore-scripts
+
+      - name: Validate and build the site offline
+        run: python3 scripts/dev.py web
+
   # The only CI check branch protection needs, whatever jobs are added above.
   ci-passed:
     name: CI passed
-    needs: [changes, go-lint, go-build, go-test, python, repo-lint, contract]
+    needs: [changes, go-lint, go-build, go-test, python, repo-lint, contract, web]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
