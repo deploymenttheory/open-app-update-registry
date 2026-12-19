@@ -13,8 +13,9 @@ npm --prefix contract ci --ignore-scripts
 npm --prefix contract test
 ```
 
-The tests work offline once dependencies are installed. They accept 20 valid documents, reject 43 mutations and check
-the [preview index](contract/preview/v0/index.json) against its two linked views. The example URLs and binary digests
+The tests work offline once dependencies are installed. They accept 27 valid documents and reject 59 invalid mutations.
+The [preview index](contract/preview/v0/index.json) pins the ProductView and freshness file by SHA-256.
+Each version in the ProductView pins its ReleaseView. The example URLs and binary digests
 are illustrative. Never use them to download or verify software.
 
 Read [Validating registry data](docs/v0/validation.md) for the optional Python checks, or see the

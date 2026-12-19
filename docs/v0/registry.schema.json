@@ -52,9 +52,10 @@
           "properties": {
             "source": {"const": "github_release"},
             "repo": {"type": "string", "pattern": "^[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+$"},
+            "asset": {"type": "string", "pattern": "^[^{}\\s/]+(?:\\{version\\}[^{}\\s/]*)?$"},
             "algorithm": {"$ref": "#/$defs/Text"}
           },
-          "required": ["source", "repo", "algorithm"],
+          "required": ["source", "repo", "asset", "algorithm"],
           "additionalProperties": false
         },
         {
@@ -322,13 +323,23 @@
         "role": {"enum": ["full", "bootstrapper"]},
         "url": {"type": "string", "pattern": "^https://[^{}\\s]+(?:\\{version\\}[^{}\\s]*)?$"},
         "url_kind": {"enum": ["versioned", "rolling"]},
-        "obtain": {"const": "vendor_portal"}
+        "obtain": {"const": "vendor_portal"},
+        "version_from": {"$ref": "#/$defs/VersionFrom"}
       },
       "required": ["id", "arch", "type", "scope"],
       "additionalProperties": false,
       "dependentRequired": {"url": ["url_kind"]},
       "if": {"required": ["obtain"]},
-      "then": {"not": {"anyOf": [{"required": ["url"]}, {"required": ["url_kind"]}]}}
+      "then": {"not": {"anyOf": [{"required": ["url"]}, {"required": ["url_kind"]}, {"required": ["version_from"]}]}}
+    },
+    "VersionFrom": {
+      "type": "object",
+      "properties": {
+        "field": {"type": "string", "pattern": "^[a-z0-9]+(?:[._][a-z0-9]+)+$"},
+        "pattern": {"$ref": "#/$defs/Text"}
+      },
+      "required": ["field"],
+      "additionalProperties": false
     },
     "Feed": {
       "type": "object",
@@ -531,6 +542,7 @@
         "ref": {"$ref": "#/$defs/Text"},
         "seen_at": {"$ref": "#/$defs/UTC"},
         "version": {"$ref": "#/$defs/Text"},
+        "current": {"const": true},
         "url": {"$ref": "#/$defs/HTTPS"},
         "sha256": {"$ref": "#/$defs/SHA256"},
         "digest": {
@@ -545,7 +557,9 @@
         }
       },
       "required": ["source", "ref", "seen_at"],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "if": {"required": ["current"]},
+      "then": {"required": ["version"], "properties": {"source": {"const": "feed"}}}
     },
     "VersionBinding": {
       "type": "object",
@@ -728,7 +742,8 @@
           "properties": {
             "assessment": {"$ref": "#/$defs/Text"},
             "source": {"$ref": "#/$defs/Text"},
-            "stapled": {"type": "boolean"}
+            "stapled": {"type": "boolean"},
+            "matches_manifest": {"type": "boolean"}
           },
           "required": ["assessment"],
           "additionalProperties": false
@@ -814,8 +829,12 @@
             "check": {"const": "notarization"},
             "context": {
               "type": "object",
-              "properties": {"target": {"$ref": "#/$defs/Text"}, "tool": {"enum": ["spctl", "stapler", "syspolicy_check"]}},
-              "required": ["target", "tool"],
+              "properties": {
+                "target": {"$ref": "#/$defs/Text"},
+                "tool": {"enum": ["spctl", "stapler", "syspolicy_check"]},
+                "product_manifest_sha256": {"$ref": "#/$defs/SHA256"}
+              },
+              "required": ["target", "tool", "product_manifest_sha256"],
               "additionalProperties": false
             }
           },
@@ -828,7 +847,24 @@
             ]
           },
           "oneOf": [
-            {"required": ["notarization"], "properties": {"result": {"enum": ["recorded"]}}},
+            {
+              "required": ["notarization"],
+              "properties": {
+                "result": {"enum": ["pass", "fail"]},
+                "context": {"properties": {"tool": {"enum": ["spctl", "syspolicy_check"]}}},
+                "notarization": {"required": ["matches_manifest"]}
+              },
+              "if": {"properties": {"result": {"const": "pass"}}, "required": ["result"]},
+              "then": {"properties": {"notarization": {"properties": {"matches_manifest": {"const": true}}}}},
+              "else": {"properties": {"notarization": {"properties": {"matches_manifest": {"const": false}}}}}
+            },
+            {
+              "required": ["notarization"],
+              "properties": {
+                "result": {"const": "recorded"},
+                "notarization": {"not": {"required": ["matches_manifest"]}}
+              }
+            },
             {
               "required": ["reason"],
               "properties": {"result": {"enum": ["error", "skipped"]}},
@@ -1180,6 +1216,12 @@
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*(?:/[a-z0-9][a-z0-9-]*/(?:[0-9]+(?:\\.[0-9]+)*|~[A-Za-z0-9_-]+))?\\.json$"
     },
+    "ProductViewPath": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*\\.json$"},
+    "FreshnessMap": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/SHA256"},
+      "additionalProperties": {"$ref": "#/$defs/UTC"}
+    },
     "LatestEntry": {
       "type": "object",
       "properties": {
@@ -1203,9 +1245,10 @@
           "additionalProperties": false
         },
         "flags": {"$ref": "#/$defs/Flags"},
+        "basis": {"enum": ["computed", "vendor_stated"]},
         "release": {"$ref": "#/$defs/ViewPath"}
       },
-      "required": ["platform", "arch", "artifact", "version", "revision", "sha256", "checks", "flags", "release"],
+      "required": ["platform", "arch", "artifact", "version", "revision", "sha256", "checks", "flags", "basis", "release"],
       "additionalProperties": false,
       "oneOf": [{"required": ["url"]}, {"required": ["obtain"]}]
     },
@@ -1215,9 +1258,11 @@
         "version": {"$ref": "#/$defs/Text"},
         "first_seen": {"$ref": "#/$defs/UTC"},
         "platforms": {"type": "array", "items": {"$ref": "#/$defs/Platform"}, "minItems": 1, "uniqueItems": true},
-        "flags": {"$ref": "#/$defs/Flags"}
+        "flags": {"$ref": "#/$defs/Flags"},
+        "release": {"$ref": "#/$defs/ViewPath"},
+        "sha256": {"$ref": "#/$defs/SHA256"}
       },
-      "required": ["version", "first_seen", "platforms", "flags"],
+      "required": ["version", "first_seen", "platforms", "flags", "release", "sha256"],
       "additionalProperties": false
     },
     "ChannelView": {
@@ -1231,7 +1276,10 @@
         "versions": {"type": "array", "items": {"$ref": "#/$defs/VersionLine"}, "minItems": 0, "uniqueItems": true}
       },
       "required": ["id", "track", "version_scheme", "comparator_revision", "latest", "versions"],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "if": {"properties": {"version_scheme": {"const": "opaque"}}, "required": ["version_scheme"]},
+      "then": {"properties": {"latest": {"items": {"properties": {"basis": {"const": "vendor_stated"}}}}}},
+      "else": {"properties": {"latest": {"items": {"properties": {"basis": {"const": "computed"}}}}}}
     },
     "ProductView": {
       "type": "object",
@@ -1273,14 +1321,15 @@
         "archives": {"type": "array", "items": {"$ref": "#/$defs/RecordInventory"}, "minItems": 0, "uniqueItems": true},
         "freshness": {
           "type": "object",
-          "propertyNames": {"$ref": "#/$defs/SHA256"},
-          "additionalProperties": {"$ref": "#/$defs/UTC"}
+          "properties": {"path": {"const": "freshness.json"}, "sha256": {"$ref": "#/$defs/SHA256"}},
+          "required": ["path", "sha256"],
+          "additionalProperties": false
         },
         "views": {
           "type": "array",
           "items": {
             "type": "object",
-            "properties": {"path": {"$ref": "#/$defs/ViewPath"}, "sha256": {"$ref": "#/$defs/SHA256"}},
+            "properties": {"path": {"$ref": "#/$defs/ProductViewPath"}, "sha256": {"$ref": "#/$defs/SHA256"}},
             "required": ["path", "sha256"],
             "additionalProperties": false
           },

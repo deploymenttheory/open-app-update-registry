@@ -26,7 +26,11 @@ A dated observation about particular bytes under a specific check and context.
 
 **Generation**
 
-A set of views described by one Index.
+A set of product and release views and a freshness file bound to one Index.
+
+**Freshness file**
+
+A map from the digest of unchanged **Evidence** to the time of its latest recheck.
 
 **Preview**
 

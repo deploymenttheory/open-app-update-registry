@@ -7,7 +7,9 @@ import canonicalize from 'canonicalize';
 const schema = new URL('../docs/v0/registry.schema.json', import.meta.url);
 const validator = new Ajv2020({ strictTypes: false });
 addFormats(validator);
-export const validate = validator.compile(JSON.parse(readFileSync(schema, 'utf8')));
+const contract = JSON.parse(readFileSync(schema, 'utf8'));
+export const validate = validator.compile(contract);
+export const validateFreshness = validator.compile({ $ref: contract.$id + '#/$defs/FreshnessMap' });
 
 export function matchesPin(document, expected) {
   return createHash('sha256').update(canonicalize(document), 'utf8').digest('hex') === expected;

@@ -82,7 +82,8 @@
                   "installer": "wix",
                   "scope": "machine",
                   "url": "https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi",
-                  "url_kind": "rolling"
+                  "url_kind": "rolling",
+                  "version_from": {"field": "msi.comments", "pattern": "^([0-9]+(?:[.][0-9]+){3})"}
                 }
               ]
             }
@@ -139,7 +140,7 @@
           ],
           "first_seen": "2026-12-10T18:04:11Z",
           "feed_id": "chrome-macos",
-          "product_manifest_sha256": "7b9c71ca1d7f9f867d155a2a5df72ef7ad12956a1b8865304f3595db3f375ab1",
+          "product_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a",
           "version_binding": {
             "method": "package_metadata",
             "ref": "installs[0].short_version",
@@ -163,7 +164,7 @@
               "kind": "arp",
               "name": "Google Chrome",
               "publisher": "Google LLC",
-              "display_version": "140.0.1000.50",
+              "display_version": "68.24.5050",
               "product_code": "{00000000-0000-0000-0000-000000000000}"
             }
           ],
@@ -184,10 +185,10 @@
           ],
           "first_seen": "2026-12-10T18:04:11Z",
           "feed_id": "chrome-windows",
-          "product_manifest_sha256": "7b9c71ca1d7f9f867d155a2a5df72ef7ad12956a1b8865304f3595db3f375ab1",
+          "product_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a",
           "version_binding": {
             "method": "package_metadata",
-            "ref": "installs[0].display_version",
+            "ref": "version_from:msi.comments",
             "observed_version": "140.0.1000.50"
           }
         }
@@ -215,7 +216,7 @@
       },
       "context": {
         "target": "container",
-        "product_manifest_sha256": "7b9c71ca1d7f9f867d155a2a5df72ef7ad12956a1b8865304f3595db3f375ab1"
+        "product_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a"
       }
     },
     "withdrawal": {
@@ -296,10 +297,11 @@
               "checks": {
                 "signature": "pass",
                 "availability": "pass",
-                "notarization": "recorded",
+                "notarization": "pass",
                 "hash_reputation": "skipped"
               },
               "flags": ["rolling_url"],
+              "basis": "computed",
               "release": "google/chrome/stable/140.0.1000.50.json"
             },
             {
@@ -312,6 +314,7 @@
               "sha256": "49e8ef71702ad1612c7b2d4f4dde495e177e747c1fa4ca0498d11b0701f47365",
               "checks": {},
               "flags": ["rolling_url"],
+              "basis": "computed",
               "release": "google/chrome/stable/140.0.1000.50.json"
             }
           ],
@@ -320,7 +323,9 @@
               "version": "140.0.1000.50",
               "first_seen": "2026-12-10T18:04:11Z",
               "platforms": ["macos", "windows"],
-              "flags": ["rolling_url"]
+              "flags": ["rolling_url"],
+              "release": "google/chrome/stable/140.0.1000.50.json",
+              "sha256": "99fc52a1e3a06afde541bf3e226df48a43fd759dd82a390cfce0c9cbf03d2034"
             }
           ]
         }
@@ -375,7 +380,7 @@
           ],
           "first_seen": "2026-12-10T18:04:11Z",
           "feed_id": "chrome-macos",
-          "product_manifest_sha256": "7b9c71ca1d7f9f867d155a2a5df72ef7ad12956a1b8865304f3595db3f375ab1",
+          "product_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a",
           "version_binding": {
             "method": "package_metadata",
             "ref": "installs[0].short_version",
@@ -404,7 +409,7 @@
               },
               "context": {
                 "target": "container",
-                "product_manifest_sha256": "7b9c71ca1d7f9f867d155a2a5df72ef7ad12956a1b8865304f3595db3f375ab1"
+                "product_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a"
               }
             },
             "availability": {
@@ -426,11 +431,11 @@
               "kind": "Evidence",
               "subject": {"sha256": "25d7edfe2d2a52aeef024412b657ffaf3f5c7a8cc9f3df8a7d2e9e9e31cd7269"},
               "check": "notarization",
-              "result": "recorded",
-              "context": {"target": "container", "tool": "spctl"},
+              "result": "pass",
+              "context": {"target": "container", "tool": "spctl", "product_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a"},
               "checked_at": "2026-12-10T18:08:00Z",
               "checker": {"name": "inspector", "version": "0.1.0", "runner": "macos/arm64", "os_build": "example-build"},
-              "notarization": {"assessment": "accepted", "source": "Notarized Developer ID"}
+              "notarization": {"assessment": "accepted", "source": "Notarized Developer ID", "matches_manifest": true}
             },
             "hash_reputation": {
               "schema": "appupdateregistry/v0",
@@ -469,7 +474,7 @@
               "kind": "arp",
               "name": "Google Chrome",
               "publisher": "Google LLC",
-              "display_version": "140.0.1000.50",
+              "display_version": "68.24.5050",
               "product_code": "{00000000-0000-0000-0000-000000000000}"
             }
           ],
@@ -490,10 +495,10 @@
           ],
           "first_seen": "2026-12-10T18:04:11Z",
           "feed_id": "chrome-windows",
-          "product_manifest_sha256": "7b9c71ca1d7f9f867d155a2a5df72ef7ad12956a1b8865304f3595db3f375ab1",
+          "product_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a",
           "version_binding": {
             "method": "package_metadata",
-            "ref": "installs[0].display_version",
+            "ref": "version_from:msi.comments",
             "observed_version": "140.0.1000.50"
           },
           "checks": {},
@@ -518,15 +523,11 @@
         "tree_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
       },
       "archives": [],
-      "freshness": {"92272db465462c1dace4940f85e38780c21b44591c2ca69d9c3e8ed11653e1e2": "2026-12-14T03:10:02Z"},
+      "freshness": {"path": "freshness.json", "sha256": "f02fc43736b1a3eced36d352cc9ae121222c8acb22d82ce4337aa02fd227ad58"},
       "views": [
         {
           "path": "google/chrome.json",
-          "sha256": "749bacdba35538254f1596ca6f98ebae7e1af12b0922fa78b699e32f5734c076"
-        },
-        {
-          "path": "google/chrome/stable/140.0.1000.50.json",
-          "sha256": "ffb33a47ffdd6441a06f3c56bf197c5986fd84c8dbbee373fe249ab9c28cf94f"
+          "sha256": "6cc77736dc50903b38fc01bb00363d9a4f8854a91ad4e123a585382aef6d66b3"
         }
       ]
     },
@@ -610,7 +611,7 @@
         "number": 2,
         "at": "2027-01-01T03:00:00Z",
         "reason": "artifact_replaced",
-        "previous_sha256": "6123f54912f971b1c965ac0fdc206d7beaa6aa7c0a771935f970beb426a4f768"
+        "previous_sha256": "b05a1d1b85487c2dd564cfd13cd4d500691706e2aed9283f5a42c8518522fb16"
       },
       "first_seen": "2026-12-10T18:04:11Z",
       "released_at": "2026-12-10",
@@ -653,7 +654,7 @@
           ],
           "first_seen": "2026-12-10T18:04:11Z",
           "feed_id": "chrome-macos",
-          "product_manifest_sha256": "7b9c71ca1d7f9f867d155a2a5df72ef7ad12956a1b8865304f3595db3f375ab1",
+          "product_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a",
           "version_binding": {
             "method": "package_metadata",
             "ref": "installs[0].short_version",
@@ -677,7 +678,7 @@
               "kind": "arp",
               "name": "Google Chrome",
               "publisher": "Google LLC",
-              "display_version": "140.0.1000.50",
+              "display_version": "68.24.5050",
               "product_code": "{00000000-0000-0000-0000-000000000000}"
             }
           ],
@@ -691,10 +692,10 @@
           ],
           "first_seen": "2027-01-01T03:00:00Z",
           "feed_id": "chrome-windows",
-          "product_manifest_sha256": "7b9c71ca1d7f9f867d155a2a5df72ef7ad12956a1b8865304f3595db3f375ab1",
+          "product_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a",
           "version_binding": {
             "method": "package_metadata",
-            "ref": "installs[0].display_version",
+            "ref": "version_from:msi.comments",
             "observed_version": "140.0.1000.50"
           }
         }
@@ -727,11 +728,11 @@
       "kind": "Evidence",
       "subject": {"sha256": "25d7edfe2d2a52aeef024412b657ffaf3f5c7a8cc9f3df8a7d2e9e9e31cd7269"},
       "check": "notarization",
-      "result": "recorded",
-      "context": {"target": "container", "tool": "spctl"},
+      "result": "pass",
+      "context": {"target": "container", "tool": "spctl", "product_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a"},
       "checked_at": "2026-12-10T18:08:00Z",
       "checker": {"name": "inspector", "version": "0.1.0", "runner": "macos/arm64", "os_build": "example-build"},
-      "notarization": {"assessment": "accepted", "source": "Notarized Developer ID"}
+      "notarization": {"assessment": "accepted", "source": "Notarized Developer ID", "matches_manifest": true}
     },
     "reputation": {
       "schema": "appupdateregistry/v0",
@@ -791,7 +792,7 @@
       "type": "signer_transition",
       "product": "google/chrome",
       "platform": "macos",
-      "previous_manifest_sha256": "7b9c71ca1d7f9f867d155a2a5df72ef7ad12956a1b8865304f3595db3f375ab1",
+      "previous_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a",
       "next_manifest_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
       "reason": "Vendor identity changed",
       "issued_at": "2026-12-16T02:00:00Z",
@@ -808,7 +809,232 @@
       "issued_at": "2026-12-17T00:00:00Z",
       "issued_by": "maintainer",
       "ref": "review/57"
+    },
+    "unsigned_product": {
+      "schema": "appupdateregistry/v0",
+      "kind": "Product",
+      "id": "example/unsigned",
+      "type": "app",
+      "name": "Unsigned",
+      "vendor": {"name": "Example"},
+      "access": "public",
+      "lifecycle": "active",
+      "platforms": {
+        "windows": {
+          "self_updates": false,
+          "identity": {"arp": [{"name": "Unsigned*", "publisher": "Example"}]},
+          "signing": {"method": "none"},
+          "vendor_checksum": {"source": "github_release", "repo": "example/unsigned", "asset": "SHA256SUMS", "algorithm": "sha256"},
+          "download_hosts": ["github.com"]
+        }
+      },
+      "channels": [
+        {
+          "id": "stable",
+          "track": "stable",
+          "version_scheme": "dotted",
+          "feeds": [
+            {
+              "id": "unsigned-windows",
+              "platform": "windows",
+              "discover": {"strategy": "github", "params": {"repo": "example/unsigned"}},
+              "artifacts": [
+                {
+                  "id": "exe-x64",
+                  "arch": "x64",
+                  "type": "exe",
+                  "scope": "machine",
+                  "url": "https://github.com/example/unsigned/releases/download/{version}/unsigned-x64.exe",
+                  "url_kind": "versioned"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "notarization_revoked": {
+      "schema": "appupdateregistry/v0",
+      "kind": "Evidence",
+      "subject": {"sha256": "25d7edfe2d2a52aeef024412b657ffaf3f5c7a8cc9f3df8a7d2e9e9e31cd7269"},
+      "check": "notarization",
+      "result": "fail",
+      "context": {"target": "container", "tool": "spctl", "product_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a"},
+      "checked_at": "2026-12-17T18:08:00Z",
+      "checker": {"name": "inspector", "version": "0.1.0", "runner": "macos/arm64", "os_build": "example-build"},
+      "notarization": {"assessment": "rejected", "matches_manifest": false}
+    },
+    "notarization_unstated": {
+      "schema": "appupdateregistry/v0",
+      "kind": "Evidence",
+      "subject": {"sha256": "25d7edfe2d2a52aeef024412b657ffaf3f5c7a8cc9f3df8a7d2e9e9e31cd7269"},
+      "check": "notarization",
+      "result": "recorded",
+      "context": {"target": "container", "tool": "spctl", "product_manifest_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"},
+      "checked_at": "2026-12-10T18:08:00Z",
+      "checker": {"name": "inspector", "version": "0.1.0", "runner": "macos/arm64", "os_build": "example-build"},
+      "notarization": {"assessment": "accepted", "source": "Notarized Developer ID"}
+    },
+    "rolling_lag": {
+      "schema": "appupdateregistry/v0",
+      "kind": "Release",
+      "product": "google/chrome",
+      "channel": "stable",
+      "version": "139.0.900.10",
+      "version_key": [139, 0, 900, 10],
+      "revision": {"number": 1, "at": "2026-12-03T09:00:00Z", "reason": "initial"},
+      "first_seen": "2026-12-03T09:00:00Z",
+      "artifacts": [
+        {
+          "id": "pkg",
+          "platform": "macos",
+          "arch": "universal",
+          "type": "pkg",
+          "scope": "machine",
+          "url": "https://dl.google.com/dl/chrome/mac/universal/stable/gcem/GoogleChrome.pkg",
+          "url_kind": "rolling",
+          "digests": {"sha256": "1111111111111111111111111111111111111111111111111111111111111111"},
+          "digest_origin": "computed",
+          "installs": [{"kind": "app", "bundle_id": "com.google.Chrome", "short_version": "139.0.900.10"}],
+          "sources": [
+            {
+              "source": "feed",
+              "ref": "https://versionhistory.googleapis.com/v1/chrome/platforms/mac/channels/stable/versions",
+              "seen_at": "2026-12-03T09:00:00Z",
+              "version": "140.0.1000.50"
+            }
+          ],
+          "first_seen": "2026-12-03T09:00:00Z",
+          "feed_id": "chrome-macos",
+          "product_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a",
+          "version_binding": {"method": "package_metadata", "ref": "installs[0].short_version", "observed_version": "139.0.900.10"}
+        }
+      ]
+    },
+    "opaque_product": {
+      "schema": "appupdateregistry/v0",
+      "kind": "Product",
+      "id": "example/opaque",
+      "type": "app",
+      "name": "Opaque",
+      "vendor": {"name": "Example"},
+      "access": "public",
+      "lifecycle": "active",
+      "platforms": {"windows": {"identity": {"arp": [{"name": "Opaque"}]}, "signing": {"method": "authenticode", "signers": [{"subject_o": "Example"}]}, "download_hosts": ["downloads.vendor.example"]}},
+      "channels": [
+        {
+          "id": "stable",
+          "track": "stable",
+          "version_scheme": "opaque",
+          "feeds": [
+            {
+              "id": "opaque-windows",
+              "platform": "windows",
+              "discover": {
+                "strategy": "json",
+                "url": "https://downloads.vendor.example/releases.json",
+                "select": "[{\"version\": doc.current.label, \"current\": true}]"
+              },
+              "artifacts": [
+                {
+                  "id": "exe-x64",
+                  "arch": "x64",
+                  "type": "exe",
+                  "scope": "machine",
+                  "url": "https://downloads.vendor.example/opaque-{version}.exe",
+                  "url_kind": "versioned"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "opaque_release": {
+      "schema": "appupdateregistry/v0",
+      "kind": "Release",
+      "product": "example/opaque",
+      "channel": "stable",
+      "version": "2026a",
+      "revision": {"number": 1, "at": "2026-12-10T18:04:11Z", "reason": "initial"},
+      "first_seen": "2026-12-10T18:04:11Z",
+      "artifacts": [
+        {
+          "id": "exe-x64",
+          "platform": "windows",
+          "arch": "x64",
+          "type": "exe",
+          "scope": "machine",
+          "url": "https://downloads.vendor.example/opaque-2026a.exe",
+          "url_kind": "versioned",
+          "digests": {"sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"},
+          "digest_origin": "computed",
+          "sources": [
+            {
+              "source": "feed",
+              "ref": "https://downloads.vendor.example/releases.json",
+              "seen_at": "2026-12-10T18:04:11Z",
+              "version": "2026a",
+              "current": true
+            }
+          ],
+          "first_seen": "2026-12-10T18:04:11Z",
+          "feed_id": "opaque-windows",
+          "product_manifest_sha256": "fd2a7eabd3986bd081d706c2a74c8b028d491ab27a774698bb35007e070954ea",
+          "version_binding": {"method": "versioned_reference", "ref": "https://downloads.vendor.example/opaque-2026a.exe"}
+        }
+      ]
+    },
+    "opaque_view": {
+      "schema": "appupdateregistry/v0",
+      "kind": "ProductView",
+      "generated_at": "2026-12-15T13:00:00Z",
+      "product": {
+        "id": "example/opaque",
+        "type": "app",
+        "name": "Opaque",
+        "vendor": {"name": "Example"},
+        "access": "public",
+        "lifecycle": "active",
+        "platforms": {"windows": {"identity": {"arp": [{"name": "Opaque"}]}, "signing": {"method": "authenticode", "signers": [{"subject_o": "Example"}]}, "download_hosts": ["downloads.vendor.example"]}}
+      },
+      "channels": [
+        {
+          "id": "stable",
+          "track": "stable",
+          "version_scheme": "opaque",
+          "comparator_revision": 1,
+          "latest": [
+            {
+              "platform": "windows",
+              "arch": "x64",
+              "artifact": "exe-x64",
+              "version": "2026a",
+              "revision": 1,
+              "url": "https://downloads.vendor.example/opaque-2026a.exe",
+              "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "checks": {},
+              "flags": [],
+              "basis": "vendor_stated",
+              "release": "example/opaque/stable/~MjAyNmE.json"
+            }
+          ],
+          "versions": [
+            {
+              "version": "2026a",
+              "first_seen": "2026-12-10T18:04:11Z",
+              "platforms": ["windows"],
+              "flags": [],
+              "release": "example/opaque/stable/~MjAyNmE.json",
+              "sha256": "9999999999999999999999999999999999999999999999999999999999999999"
+            }
+          ]
+        }
+      ]
     }
+  },
+  "auxiliary": {
+    "freshness": {"97d28d8e5d0030fa85eb32f8b5cdc5c0978262fe685fac61ab27fecdab6bf0a6": "2026-12-14T03:10:02Z"}
   },
   "invalid": [
     {"case": "product", "path": ["kind"], "value": "Unknown"},
@@ -868,7 +1094,12 @@
     },
     {"case": "availability", "path": ["context", "url"]},
     {"case": "availability", "path": ["availability", "served_sha256"]},
-    {"case": "notarization", "path": ["result"], "value": "pass"},
+    {"case": "notarization", "path": ["result"], "value": "recorded"},
+    {"case": "notarization", "path": ["notarization", "matches_manifest"], "value": false},
+    {"case": "notarization", "path": ["context", "tool"], "value": "stapler"},
+    {"case": "notarization", "path": ["context", "product_manifest_sha256"]},
+    {"case": "notarization_revoked", "path": ["result"], "value": "pass"},
+    {"case": "notarization_unstated", "path": ["notarization", "matches_manifest"], "value": true},
     {"case": "notarization", "path": ["checker", "runner"], "value": "linux/amd64"},
     {"case": "timeout", "path": ["reason"]},
     {"case": "checksum", "path": ["vendor_checksum", "matches"], "value": false},
@@ -890,15 +1121,26 @@
         "kind": "Evidence",
         "subject": {"sha256": "25d7edfe2d2a52aeef024412b657ffaf3f5c7a8cc9f3df8a7d2e9e9e31cd7269"},
         "check": "notarization",
-        "result": "recorded",
-        "context": {"target": "container", "tool": "spctl"},
+        "result": "pass",
+        "context": {"target": "container", "tool": "spctl", "product_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a"},
         "checked_at": "2026-12-10T18:08:00Z",
         "checker": {"name": "inspector", "version": "0.1.0", "runner": "macos/arm64", "os_build": "example-build"},
-        "notarization": {"assessment": "accepted", "source": "Notarized Developer ID"}
+        "notarization": {"assessment": "accepted", "source": "Notarized Developer ID", "matches_manifest": true}
       }
     },
     {"case": "index", "path": ["sequence"], "value": 0},
     {"case": "index", "path": ["freshness"], "value": {"short": "2026-12-14T03:10:02Z"}},
-    {"case": "index", "path": ["views", "0", "path"], "value": "../chrome.json"}
+    {"case": "index", "path": ["views", "0", "path"], "value": "../chrome.json"},
+    {"case": "index", "path": ["views", "0", "path"], "value": "google/chrome/stable/140.0.1000.50.json"},
+    {"case": "index", "path": ["freshness"], "value": {"92272db465462c1dace4940f85e38780c21b44591c2ca69d9c3e8ed11653e1e2": "2026-12-14T03:10:02Z"}},
+    {"case": "product", "path": ["channels", "0", "feeds", "1", "artifacts", "0", "version_from"], "value": {"pattern": "^(.+)$"}},
+    {"case": "manual_product", "path": ["channels", "0", "feeds", "0", "artifacts", "0", "version_from"], "value": {"field": "msi.comments"}},
+    {"case": "unsigned_product", "path": ["platforms", "windows", "vendor_checksum", "asset"]},
+    {"case": "product_view", "path": ["channels", "0", "latest", "0", "basis"]},
+    {"case": "product_view", "path": ["channels", "0", "latest", "0", "basis"], "value": "vendor_stated"},
+    {"case": "product_view", "path": ["channels", "0", "versions", "0", "sha256"]},
+    {"case": "opaque_view", "path": ["channels", "0", "latest", "0", "basis"], "value": "computed"},
+    {"case": "opaque_release", "path": ["artifacts", "0", "sources", "0", "current"], "value": false},
+    {"case": "opaque_release", "path": ["artifacts", "0", "sources", "0", "source"], "value": "winget"}
   ]
 }

@@ -1,6 +1,6 @@
 # Schema v0
 
-**Revised draft · 15 December 2026**
+**Revised draft · 16 December 2026**
 
 The public registry lets a consumer obtain a specific macOS or Windows artifact and verify its bytes. A gated release provides a digest for independent comparison after authorised acquisition. Installation, deployment policy, vulnerability assessment and public binary caching are outside v0.
 
@@ -16,12 +16,12 @@ The [Draft 2020-12 schema](v0/registry.schema.json) defines the wire format. The
 | Product ID | Stable lowercase `vendor/product` using the original brand, never reused. Retain it across renames and acquisitions. Use `moved_to` only to correct or merge IDs |
 | Suites | A suite is a product of type `suite`. Its member apps are also products where they have their own installers |
 | Kind | A closed enum of seven values. Adding a kind needs a schema version bump |
-| Immutability | Release revisions, Evidence and Notices are immutable. Recheck freshness belongs to the signed Index. Latest is derived |
+| Immutability | Release revisions, Evidence and Notices are immutable. Recheck freshness lives in a freshness file bound by the signed Index. Latest is derived |
 | Corrections | Append a complete revision with a reason, timestamp and predecessor digest. Use the highest valid contiguous revision |
 | Evidence subject | SHA-256 identifies bytes. Join each check by digest, check name and its typed context |
-| Provenance | Record every source consulted for the artifact in that revision. Preserve competing assertions. Only associate a file with a release when the version binding rules below hold |
+| Provenance | Record every source consulted for the artifact in that revision. Preserve competing assertions. Only associate a file with a release when the version binding rules below hold. For a rolling locator the file states the version, not the feed |
 | Platform version drift | A release is keyed by product, channel and version. It lists artifacts only for the platforms that shipped that version |
-| Unsigned software | Acceptable when a vendor-published checksum matches. The view always flags it as unsigned |
+| Unsigned software | Acceptable when a checksum file the vendor publishes matches. The manifest names that file. The view always flags it as unsigned |
 | Flags | The view carries the newest result of each check and a closed list of flags. There is no summary level or score. Flags include `unsigned` and `rolling_url` |
 | Self-updating apps | Optional platform fact. Omission means unknown or dependent on distribution |
 | Download hosts | One download allow-list per platform. Review feed origins separately and enforce destination checks on every redirect |
@@ -30,20 +30,20 @@ The [Draft 2020-12 schema](v0/registry.schema.json) defines the wire format. The
 | Advisories | None. The registry does not track CVEs or any other vulnerability data. A product's CPE names stay in the manifest as identifiers, so others can join vulnerability data to it |
 | Storage | Write immutable records in their issue year. Close each annual Git repository into an immutable archive. Rebuild current views across years |
 | Source of truth | Draft 2020-12 JSON Schema defines document shape. Generate Go models from the schema. Convert reviewed YAML to canonical JSON |
-| Evidence writes | Write immutable Evidence on first observation or change. Bind unchanged rechecks to the canonical Evidence digest in the signed Index |
+| Evidence writes | Write immutable Evidence on first observation or change. Record unchanged rechecks against the canonical Evidence digest in the freshness file |
 | Discovery | Each feed names a strategy, implemented in code, that fetches and parses. A CEL expression selects versions and URLs from the parsed result. Common strategies ship a built-in expression |
-| Backfill | Baseline each target on first sight. Reconcile known releases independently of the new-version cursor |
+| Backfill | Baseline each target on first sight. A rolling target baselines at what its URL serves. Reconcile known releases independently of the new-version cursor |
 | Derived sources | Record catalogue-only discovery per artifact. Fetch and hash public bytes even if discovery was indirect |
 | Gated vendors | Authorised, publishable contributions only. Record the digest and portal route without exposing a URL or claiming a registry download |
 | Cadence | An operational setting in the collector, not in the manifest. A feed may state a minimum interval |
-| Reputation check | Optional hash-only provider under appropriate usage and publication rights. No file upload, external lookup of gated data, registry scan or aggregate verdict |
+| Reputation check | Optional hash-only provider under appropriate usage and publication rights. Look up published digests only. No file upload, registry scan or aggregate verdict |
 | Facts, not policy | State vendor facts. Hold conflicting artifacts for review. Consumers decide whether evidence satisfies their own requirements |
-| Notarisation | Record the assessment from Apple tools on a macOS runner. Recheck at 1, 7 and 30 days. Record ticket stapling separately |
-| Views | A ProductView summarises versions and latest artifacts. A ReleaseView contains the current revision and scoped checks. Neither includes discovery rules |
-| Latest | Highest non-withdrawn version per channel, platform, architecture and artifact ID. Resolve ties explicitly. Availability is independent |
+| Notarisation | Record the assessment from Apple tools on a macOS runner. Compare it with the manifest where the manifest states `notarized: true`. Recheck at 1, 7 and 30 days. Record ticket stapling separately |
+| Views | A ProductView summarises versions and latest artifacts. A ReleaseView contains the current revision and scoped checks. The ProductView carries the digest of each ReleaseView. Neither includes discovery rules |
+| Latest | Highest non-withdrawn version per channel, platform, architecture and artifact ID. Resolve ties explicitly. An opaque channel uses the vendor's own current marker and says so. Availability is independent |
 | Expression functions | Standard CEL and five pinned extension libraries. Pin and test the module and the entire execution profile. No custom functions |
 | Discovery failures | A malformed candidate or evaluation error aborts that feed transaction without advancing its cursor. Independent feeds can proceed |
-| Signing and logging | Sigstore public service, keyless GitHub Actions identity. Sign complete records and a sequenced, expiring Index covering immutable view generations. No registry-specific TUF repository |
+| Signing and logging | Sigstore public service, keyless GitHub Actions identity. Sign complete records and a sequenced, expiring Index that binds every ProductView and the freshness file. Each ProductView binds its ReleaseViews. No registry-specific TUF repository |
 
 ## Document kinds
 
@@ -59,7 +59,7 @@ The [Draft 2020-12 schema](v0/registry.schema.json) defines the wire format. The
 | ReleaseView | Build step | Regenerated | `v0/<vendor>/<product>/<channel>/<version-segment>.json` |
 | Index | Build step | Regenerated | `v0/index.json` |
 
-These are logical paths. Resolve records relative to the listed year’s directory and views relative to the verified Index’s `base_url`. The public entry point is `v0/index.json` with a detached bundle.
+These are logical paths. Resolve records relative to the listed year’s directory and views relative to the verified Index’s `base_url`. The public entry point is `v0/index.json` with a detached bundle. The freshness file is `freshness.json` under the same `base_url`. Like an inventory, it is a canonical JSON file and not a document kind.
 
 ### Storage and resolution
 
@@ -164,6 +164,9 @@ channels:
             scope: machine
             url: https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi
             url_kind: rolling
+            version_from:      # the MSI's own version field does not hold the Chrome version
+              field: msi.comments
+              pattern: '^([0-9]+(?:[.][0-9]+){3})'
 ```
 
 A suite lists its members. A member is a product in its own right only where it has its own installer. Below, Word could carry a macOS block for its standalone installer and no Windows block, because on Windows it ships only inside the suite.
@@ -178,24 +181,25 @@ members:
   - microsoft/outlook
 ```
 
-Unsigned software declares it and names where the vendor publishes checksums.
+Unsigned software declares it and names the checksum file the vendor publishes. This product is synthetic.
 
 ```yaml
-id: 7-zip/7-zip
+id: example/unsigned
 platforms:
   windows:
     self_updates: false
     identity:
       arp:
-        - name: 7-Zip*          # the display name includes the version
-          publisher: Igor Pavlov
+        - name: Unsigned*       # the display name includes the version
+          publisher: Example
     signing:
       method: none
     vendor_checksum:
       source: github_release
-      repo: ip7z/7zip
+      repo: example/unsigned
+      asset: SHA256SUMS         # the checksum file the vendor uploads to each release
       algorithm: sha256
-    download_hosts: [7-zip.org, github.com]
+    download_hosts: [github.com]
 ```
 
 Two products that share an identity on one platform each declare the overlap. Firefox and Firefox ESR share a bundle ID on macOS and differ on Windows, so they are separate products.
@@ -227,7 +231,11 @@ Rules:
 - **`identity` holds stable identifiers only.** Per-version values such as MSI product codes belong on the release.
 - **The manifest states facts, not policy.** `signing` says how the vendor signs the product and with which identity. `notarized` says whether the vendor notarises it. `download_hosts` says where the vendor distributes it.
 - **An artifact that contradicts a stated fact is held, not published.** Either the manifest is out of date or something is wrong, and a person decides which. A change of signing identity requires a reviewed Notice. The hold applies to a conflict with a declared fact or binding evidence. A secondary catalogue reporting a different version remains a recorded assertion.
-- **Unsigned software is stated as such.** `method: none` is explicit, with a `vendor_checksum` block naming where the vendor publishes checksums.
+- **Unsigned software is stated as such.** `method: none` is explicit, with a `vendor_checksum` block naming the checksum file the vendor publishes. That is the `asset` of a GitHub release, which may contain
+  `{version}`, or a `url`. The entry inside the file is the artifact's served file name, recorded in the Evidence context. A digest that a hosting service computes for an asset is not a checksum file, so the
+  block cannot point at one.
+- **`version_from` says where a package states the product version when its standard version field does not.** `field` names an inspected package field as the pinned collector profile defines it. An optional
+  `pattern` is a regular expression with one capture group. The collector applies it and records the result as `observed_version`. The package's own version stays in `installs`.
 - **`self_updates` states whether the app updates itself.** Omit it if the fact varies or is unknown. The same absence rule applies to `notarized`. A declared signature describes the payload or installer under inspection. An unsigned archive may contain signed apps.
 - **Icons are files in the registry, addressed by path and digest.** `origin` says whether a contributor or the vendor supplied it. An optional `platform` field marks a platform-specific icon. Require recorded distribution permission and safe rendering before serving contributed assets.
 - **A suite's release lists everything its package contains.** Members without their own installer appear only as inspected contents. Link standalone products by their IDs. Never infer downloaded components from a bootstrapper.
@@ -261,7 +269,8 @@ For `derived` set `params.catalogue` to `winget` or `cask` and `params.id` to it
 | `headers` | Only response headers approved for disclosure |
 | `params` | The manifest's `params` map |
 
-The expression returns a list of candidates. Each has a `version`. It may add `released_at`, `notes_url`, and `artifacts`: a map from an artifact's `id` to its `url` and, where the feed gives one, a `digest`. A digest is returned as the feed gives it, with its `algorithm`, its `encoding` (`hex` or `base64`) and its `value`. The collector converts it. The expression does not.
+The expression returns a list of candidates. Each has a `version`. It may add `released_at`, `notes_url`, `current: true` on the one candidate the vendor marks as its current version, and `artifacts`: a map
+from an artifact's `id` to its `url` and, where the feed gives one, a `digest`. A digest is returned as the feed gives it, with its `algorithm`, its `encoding` (`hex` or `base64`) and its `value`. The collector converts it. The expression does not.
 
 ```yaml
 # A JSON version API. The artifact URL is fixed, so only the version is selected.
@@ -286,7 +295,7 @@ discover:
 discover:
   strategy: github
   params:
-    repo: ip7z/7zip
+    repo: example/unsigned
   min_interval: 6h
 ```
 
@@ -318,9 +327,10 @@ responses for every module or profile change. Never resolve “latest” at runt
 4. The ID in the candidate map addresses a declared template. Use exactly one public locator source, either a selected URL or the template with at most one `{version}` substitution. Reject conflicting values.
    Declare `url_kind` for the resolved address. Manual acquisition uses only `obtain: vendor_portal`. Choose a single distribution variant explicitly when source rows differ by locale. Never choose by response
    order.
-5. Baseline new targets at the current candidate only. Later discovery processes newer versions. Maintain a separate reconciliation pass for known releases, pending candidates, rolling URLs, late platforms,
-   additional architectures, replaced bytes and source corrections. Never discard pending items when a cursor advances. A newly configured feed cannot suppress work for other targets. No pre-baseline backfill.
-6. A manual strategy performs no fetch. Verify permission to publish the contributor’s facts and digest. Retain the review reference. The registry makes no claim that it inspected private bytes. Never send a gated digest to a third party.
+5. Baseline new targets at the current candidate only. A rolling target baselines at the version its URL serves. Later discovery processes newer versions. Maintain a separate reconciliation pass for known
+   releases, rolling URLs, late platforms, additional architectures, replaced bytes and source corrections. A candidate that cannot be bound yet is collector state. It is retried, never published, and closed
+   when its source stops listing it or its locator serves another version. A newly configured feed cannot suppress work for other targets. No pre-baseline backfill.
+6. A manual strategy performs no fetch. Verify permission to publish the contributor’s facts and digest. Retain the review reference. The registry makes no claim that it inspected private bytes.
 
 ### Binding a version to a file
 
@@ -328,17 +338,18 @@ The [Chrome version feed](https://developer.chrome.com/docs/web-platform/version
 
 | `version_binding.method` | Required evidence |
 | --- | --- |
-| `package_metadata` | Read a version from the file and record `observed_version`. Cite the inspected field or the reviewed product-specific mapping in `ref`. Preserve a distinct wrapper build. |
+| `package_metadata` | Read a version from the file and record `observed_version`. Cite the inspected field, or the template's `version_from` mapping, in `ref`. Preserve a distinct wrapper build in `installs`. |
 | `vendor_digest` | Match the computed bytes against an authoritative, version-specific checksum for that exact file and cite its source. |
 | `versioned_reference` | A version-specific locator binds the source claim to this target. Record the reference. This is weaker than inspecting the file. Never use it for a rolling locator. |
 | `contributor_claim` | Cite the authorised contribution. Only valid for a gated artifact. |
 
-For rolling downloads require package metadata or a matching vendor digest. If the feed lists 101 and 102 but the retrieved package contains 100, keep 101 and 102 pending and report the discrepancy. Do not
-attach 100’s digest to either version. A pending association is a visible collection outcome, distinct from a malformed feed. If the same target and version later yield different bytes, retain the previous pin,
-hold the candidate for review and append a revision only after confirmation.
+For a rolling download the file states the version. Require package metadata or a matching vendor digest, and file the bytes under the version they establish. The feed is a trigger and a source statement. If
+the feed lists 101 and 102 but the retrieved package contains 100, record 100 if it is new and keep the feed’s claims as source statements on that artifact. Never attach 100’s digest to 101 or 102, and do not
+queue them. A package whose version cannot be read, with no vendor digest, is not published. If the same target and version later yield different bytes, retain the previous pin, hold the candidate for review
+and append a revision only after confirmation.
 
 For an explicitly unsigned product require a vendor-published checksum match before admitting a public download. A hosting service’s computed asset digest alone does not establish that the vendor published a
-checksum. Mark catalogue-only discovery as `derived` per artifact even though the registry computes the file digest. A second catalogue citing the same underlying feed does not add independent confirmation.
+checksum, so the manifest must name the checksum file. A product with none is outside v0. Mark catalogue-only discovery as `derived` per artifact even though the registry computes the file digest. A second catalogue citing the same underlying feed does not add independent confirmation.
 
 ## Release record
 
@@ -394,7 +405,7 @@ A release record states that a version exists, which artifacts carry it, what ea
       ],
       "first_seen": "2026-12-10T18:04:11Z",
       "feed_id": "chrome-macos",
-      "product_manifest_sha256": "7b9c71ca1d7f9f867d155a2a5df72ef7ad12956a1b8865304f3595db3f375ab1",
+      "product_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a",
       "version_binding": {"method": "package_metadata", "ref": "installs[0].short_version", "observed_version": "140.0.1000.50"}
     },
     {
@@ -414,7 +425,7 @@ A release record states that a version exists, which artifacts carry it, what ea
           "kind": "arp",
           "name": "Google Chrome",
           "publisher": "Google LLC",
-          "display_version": "140.0.1000.50",
+          "display_version": "68.24.5050",
           "product_code": "{00000000-0000-0000-0000-000000000000}"
         }
       ],
@@ -435,10 +446,10 @@ A release record states that a version exists, which artifacts carry it, what ea
       ],
       "first_seen": "2026-12-10T18:04:11Z",
       "feed_id": "chrome-windows",
-      "product_manifest_sha256": "7b9c71ca1d7f9f867d155a2a5df72ef7ad12956a1b8865304f3595db3f375ab1",
+      "product_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a",
       "version_binding": {
         "method": "package_metadata",
-        "ref": "installs[0].display_version",
+        "ref": "version_from:msi.comments",
         "observed_version": "140.0.1000.50"
       }
     }
@@ -452,6 +463,9 @@ A release record states that a version exists, which artifacts carry it, what ea
 - Exact pins include product, channel, raw version, revision, platform, artifact ID and SHA-256. Resolve the revision through the annual inventories even after replacement. A consumer requiring a specific digest must get those bytes or an unavailable result.
 - `digests.sha256` is required. Public artifacts have `digest_origin: computed`, `url` and `url_kind`. Gated artifacts use `digest_origin: contributed` with `obtain: vendor_portal` and no public URL. Preserve upstream-only digest claims in source statements.
 - Keep the original algorithm, encoding and value under `sources[].digest` when provided. The SHA-256 shorthand represents lowercase hex only. If present alongside the same algorithm they must agree. Record disagreements between sources separately. Verify a declared checksum against the corresponding algorithm over the same file.
+- A source statement’s `version` can differ from the release version. That is a recorded claim and changes nothing else. A feed statement carries `current: true` when the feed marked that version as the
+  vendor’s current one at `seen_at`.
+- In the example the MSI’s own version differs from the Chrome version, so the template’s `version_from` supplies it. The MSI value shown is illustrative.
 - `installs` describes static package contents. Leave it empty when inspection cannot establish them. A `role: bootstrapper` digest covers only the downloaded wrapper. The default role is `full`. Installation and any subsequent downloads are outside the claim.
 
 | Revision reason | Meaning |
@@ -473,11 +487,14 @@ Use comparator revision 1. `version_key` is an optional numeric optimisation for
 | `dotted` | One or more decimal components separated by dots. Compare integer magnitudes, ignoring leading zeroes and padding missing trailing components with zero. Thus `1.2` ties `1.2.0`. |
 | `semver` | [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html) including prerelease order. `rc.10` follows `rc.2`. Build metadata does not break ties. |
 | `calver` | Either `YYYY.MM` or `YYYY.MM.DD` with valid calendar fields. Use one precision per channel and compare the numeric components in order. |
-| `opaque` | Preserve exact labels. A reviewed feed must explicitly identify the current candidate for baseline and subsequent collection. Only reconcile a change to that marker or known versions. No inferred latest. |
+| `opaque` | Preserve exact labels. A reviewed feed must explicitly identify the current candidate for baseline and subsequent collection. Only reconcile a change to that marker or known versions. No computed latest. |
 
 Fail malformed ordered versions. For each channel, platform, architecture and artifact ID, exclude withdrawn matches and take the unique highest precedence. If several distinct raw versions tie at the top, omit
-that latest entry and retain all matches in history. Apply the same rule at baseline by keeping the tied candidates pending. For opaque channels leave `latest` empty, even when a vendor marker drives
-collection. The marker is a discovery input only. Never drop an unavailable release to select an older available one. Order equal and opaque labels by ascending UTF-8 bytes for display only.
+that latest entry and retain all matches in history. Apply the same rule at baseline by holding the tied candidates as collector state. Never drop an unavailable release to select an older available one.
+Order equal and opaque labels by ascending UTF-8 bytes for display only.
+
+Each latest entry states its `basis`. In an ordered channel it is `computed`. In an opaque channel it is `vendor_stated`: for each platform, architecture and artifact ID take the feed source statement with
+`current: true` and the greatest `seen_at`. The release that carries it is the latest entry. Omit the entry if that artifact is withdrawn or two releases share that time. Never fall back to an earlier marker.
 
 ### Notices
 
@@ -515,7 +532,7 @@ Each Evidence document is one immutable observation about a SHA-256 and a typed 
   },
   "context": {
     "target": "container",
-    "product_manifest_sha256": "7b9c71ca1d7f9f867d155a2a5df72ef7ad12956a1b8865304f3595db3f375ab1"
+    "product_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a"
   }
 }
 ```
@@ -529,28 +546,28 @@ statements for audit.
 | Check | Context | Interpretation |
 | --- | --- | --- |
 | `signature` | Inspected target and Product digest | Record signature validity and manifest identity match separately. Both must hold to pass. Distinguish the outer installer and inner payload. A signer change starts a new context. |
-| `notarization` | Target and Apple tool | Use a macOS runner and record its OS build. Store the raw assessment as `recorded`. Keep [ticket stapling](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow) separate from system acceptance. |
+| `notarization` | Target, Apple tool and Product digest | Use a macOS runner and record its OS build. Store the raw assessment. Where the manifest states `notarized: true`, add `matches_manifest` and use `pass` or `fail`. Otherwise use `recorded`. Keep [ticket stapling](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow) separate from system acceptance. |
 | `vendor_checksum` | Source URL, named entry and algorithm | Compare like algorithms. Record the published digest in lowercase hex and whether it matches. |
 | `availability` | Exact URL and any audience | A pass requires an actual byte match with `served_sha256` equal to the subject. A status code or unchanged header alone cannot refresh this assertion. No public availability pass for a portal-only file. |
 | `hash_reputation` | Provider | Optional hash-only report under appropriate terms. No file upload, scan or verdict by the registry. Preserve provider values, including numeric zero. |
 
-Use `pass` or `fail` for conclusive comparisons. Use `recorded` for a completed third-party report. For a failed availability comparison include a reason such as `digest_mismatch` or `confirmed_absent`. A
+Use `pass` or `fail` for conclusive comparisons. Use `recorded` for a completed third-party report with nothing stated to compare it against. A notarisation statement from `stapler` is always `recorded`. For a failed availability comparison include a reason such as `digest_mismatch` or `confirmed_absent`. A
 timeout, authorisation failure or rate limit is inconclusive. Use `error` with a reason and no observation. Use `skipped` with a reason for deliberately omitted checks. An unknown reputation digest uses
 `skipped`, `unknown_digest` and `known: false`. Unknown and zero differ.
 
 ### Evidence writes and rechecks
 
-Write a new statement when the result, observation, reason, checker or context changes. For an identical recheck, keep the old statement and record the new UTC time in the next Index’s `freshness` map, keyed by
+Write a new statement when the result, observation, reason, checker or context changes. For an identical recheck, keep the old statement and record the new UTC time in the next generation’s freshness file, a map keyed by
 the SHA-256 of the complete Evidence document. This is a build attestation of a recheck. It never changes the original `checked_at`. Carry forward previous confirmations while applicable. Reject unknown keys,
 regressions, times before `checked_at` or after the build, and confirmations of superseded statements. A recheck may never promote an earlier result over a newer statement.
 
-Construct the freshness map before computing views. The view’s `last_checked_at` map uses that time or the original `checked_at` per selected check. The signed Index binds the map and the resulting view digests. Archive the Index and bundle for every published generation so rebuilds can reproduce those times.
+Construct the freshness file before computing views. The view’s `last_checked_at` map uses that time or the original `checked_at` per selected check. The signed Index binds the freshness file by digest. It binds the resulting views through the ProductViews. Archive the Index and bundle for every published generation so rebuilds can reproduce those times.
 
 Recheck notarisation and any enabled, permitted reputation lookup at first sight and after 1, 7 and 30 days. These are dated observations. After the last scheduled check no continuous monitoring is implied. An availability probe follows an independent operator schedule. Share a full fetch across matching targets where the locator, audience and time agree.
 
 ### Reputation capacity
 
-Configure reputation per deployment. Disable it by default. Require permission for both the use case and onward publication. Never submit a private digest. Keep `not_configured`, `not_permitted` and
+Configure reputation per deployment. Disable it by default. Require permission for both the use case and onward publication. Look up only digests the registry has published. Keep `not_configured`, `not_permitted` and
 `unknown_digest` distinct from provider errors. For VirusTotal retain integer epoch seconds for `last_analysis_date`. The [public API conditions](https://docs.virustotal.com/reference/public-vs-premium-api)
 include restrictions on commercial services and business workflows that contribute no files.
 
@@ -568,7 +585,7 @@ At 18 releases per product per year, three distinct files per release and four l
 | `check_failed` | A previously passing comparison now conclusively fails in the same context. |
 | `withdrawn` | An applicable withdrawal remains in force. |
 
-The view shows the newest attempt even when it is inconclusive. An error or skip cannot clear an earlier conclusive failure or renew an earlier pass. A later conclusive pass clears the corresponding failure flag. A first failure remains visible as `fail` without implying regression.
+The view shows the newest attempt even when it is inconclusive. An error or skip cannot clear an earlier conclusive failure or renew an earlier pass. A later conclusive pass clears the corresponding failure flag. A first failure remains visible as `fail` without implying regression. A notarisation that Apple revokes is a pass that now fails, where the manifest states `notarized: true`.
 
 ### Volume
 
@@ -582,7 +599,7 @@ Views are what a consumer reads. They join the stored documents and add no facts
 
 | File | Holds | Answers |
 | --- | --- | --- |
-| ProductView | The product’s stated facts, latest entries per channel, platform, architecture and artifact ID, and one line per version | What is the latest? What versions exist? |
+| ProductView | The product’s stated facts, latest entries per channel, platform, architecture and artifact ID, and one line per version with the path and digest of its ReleaseView | What is the latest? What versions exist? |
 | ReleaseView | One release in full: every artifact with its sources, what it contains, and the newest statement of each check | Give me this exact version and everything known about it |
 
 [Complete examples](v0/cases.json) include both views and their matching Index. The following excerpts show the latest entry for the Mac package and its selected signature check.
@@ -596,8 +613,9 @@ Views are what a consumer reads. They join the stored documents and add no facts
   "revision": 1,
   "url": "https://dl.google.com/dl/chrome/mac/universal/stable/gcem/GoogleChrome.pkg",
   "sha256": "25d7edfe2d2a52aeef024412b657ffaf3f5c7a8cc9f3df8a7d2e9e9e31cd7269",
-  "checks": {"signature": "pass", "availability": "pass", "notarization": "recorded", "hash_reputation": "skipped"},
+  "checks": {"signature": "pass", "availability": "pass", "notarization": "pass", "hash_reputation": "skipped"},
   "flags": ["rolling_url"],
+  "basis": "computed",
   "release": "google/chrome/stable/140.0.1000.50.json"
 }
 ```
@@ -627,7 +645,7 @@ Views are what a consumer reads. They join the stored documents and add no facts
       },
       "context": {
         "target": "container",
-        "product_manifest_sha256": "7b9c71ca1d7f9f867d155a2a5df72ef7ad12956a1b8865304f3595db3f375ab1"
+        "product_manifest_sha256": "73767b18543fde0e210a7c49f0b1885170b56fa7b7deb290d87ad085ddea578a"
       }
     }
   },
@@ -637,9 +655,11 @@ Views are what a consumer reads. They join the stored documents and add no facts
 ```
 
 - Copy Product facts without feed definitions. Keep `version_scheme` and `comparator_revision` on ChannelView. Retain every version, including unavailable and withdrawn ones. A version line’s flags are a union across artifacts. Always inspect the selected artifact before relying on a flag.
-- The latest entry carries a required SHA-256, revision, artifact ID, summaries and exactly one acquisition route. Resolve `release` against the verified Index’s `base_url`. Never resolve it against the ProductView filename. For example, `google/chrome/stable/140.0.1000.50.json` is a complete relative key.
+- The latest entry carries a required SHA-256, revision, artifact ID, summaries, `basis` and exactly one acquisition route. Resolve `release` against the verified Index’s `base_url`. Never resolve it against the ProductView filename. For example, `google/chrome/stable/140.0.1000.50.json` is a complete relative key.
+- Each version line carries the path and SHA-256 of its ReleaseView. A latest entry’s `release` equals the path on one version line. The Index lists ProductViews only, so its size follows the number of
+  products and not the number of releases or rechecks.
 - ReleaseView contains the highest valid revision plus applicable notices, full latest Evidence per check, matching last-check times and flags per artifact. Keep historical revisions independently accessible. A current view can change when a recheck or notice arrives, even when its release was archived.
-- Rebuild from the same Product commit, record inventories, compiler profile, retained freshness map and build time. Sort keys by canonical JSON rules. Sort views by path and archives by year. Sort generated
+- Rebuild from the same Product commit, record inventories, compiler profile, retained freshness file and build time. Sort keys by canonical JSON rules. Sort views by path and archives by year. Sort generated
   artifact lists by platform, architecture and ID, flags by name, notices by issue time then digest, and versions by the ordering rules above. Preserve arrays inside signed source records.
 
 ## Signing and logging
@@ -650,13 +670,13 @@ Use Sigstore’s public service and keyless GitHub Actions identity. A signature
 | --- | --- |
 | Release, Evidence, Notice | Sign each full canonical document on issue. No field is excluded. Retain its `<file>.sigstore.json` bundle. |
 | Product | Review in Git. Bind the Product commit and archived canonical manifest digests through the signed inventory references. |
-| ProductView, ReleaseView | The signed Index binds the canonical SHA-256 of every view in the generation. |
-| Index | Sign the whole canonical Index with its sequence, build and expiry times, view paths and digests, freshness map, Product commit and record inventories. |
+| ProductView, ReleaseView | The signed Index binds the canonical SHA-256 of every ProductView in the generation. Each ProductView binds the SHA-256 of its ReleaseViews. |
+| Index | Sign the whole canonical Index with its sequence, build and expiry times, ProductView paths and digests, the freshness file digest, Product commit and record inventories. |
 
 ### Publication protocol
 
 1. Rebuild from pinned inputs. Allocate an increasing `sequence` per registry. Never reuse one for different canonical Index bytes. Reject duplicate paths, yearly inventory entries or inconsistent references.
-2. Stage immutable snapshots of the inventories, records, bundles and views. Publish the immutable Index and verification bundle under the generation directory after all referenced files are available. Expose
+2. Stage immutable snapshots of the inventories, records, bundles, views and freshness file. Publish the immutable Index and verification bundle under the generation directory after all referenced files are available. Expose
    this generation via `v0/index.json` and `v0/index.json.sigstore.json` only when complete. Prefer an atomic pointer switch. On a mismatched pair retry from the entry point. Never proceed with an unverified
    Index.
 3. Keep the generation directory at `base_url` immutable. Its view paths are relative, never absolute. Readers use a single verified generation throughout a resolution. Never combine a new Index with unverified files from a previous publication.
@@ -668,7 +688,9 @@ Use Sigstore’s public service and keyless GitHub Actions identity. A signature
    bundle](https://docs.sigstore.dev/cosign/verifying/verify/) including certificate chain, signing time and transparency log proof against trusted material. Provision and refresh that material separately for
    offline clients. The registry does not publish a separate TUF repository. [Cosign’s own trust bootstrap](https://docs.sigstore.dev/cosign/system_config/custom_components/) can use TUF.
 2. Validate the signed Index and require `generated_at <= now < expires_at` against a trustworthy clock. Check the last accepted sequence and digest stored for this registry. Reject a lower sequence or a changed digest at the same sequence. Persist acceptance atomically. First use cannot establish whether a newer unexpired publication exists without an independent checkpoint.
-3. Resolve the unique relative view path in the verified Index. Verify its digest, schema, identity and revision. Knowing the path permits a direct fetch. Verification still needs the signed Index. If a generation is unavailable, restart with a complete verified generation.
+3. Resolve the ProductView path in the verified Index and verify its digest, schema and identity. For a release, take the path and digest from that ProductView’s version line and verify the ReleaseView and its
+   revision against them. Knowing a path permits a direct fetch. Verification still needs the signed Index and the ProductView. Fetch the freshness file only to audit recheck times, and verify it against the
+   Index. If a generation is unavailable, restart with a complete verified generation.
 4. Inspect the selected artifact’s flags, scoped checks and evidence dates. For a pinned older revision, consult the current notices, locate the record through its signed inventory reference and verify its individual bundle. Never substitute another revision, target or digest silently.
 5. Download the requested public file or obtain it through the authorised portal. Compute SHA-256 locally and compare with the exact pinned digest. Stop on mismatch. Installation is outside the protocol.
 
@@ -872,6 +894,7 @@ type ARPMatch struct {
 type VendorChecksum struct {
     Source    string `json:"source"` // github_release | url
     Repo      string `json:"repo,omitempty"`
+    Asset     string `json:"asset,omitempty"` // github_release: the checksum file the vendor uploads
     URL       string `json:"url,omitempty"`
     Algorithm string `json:"algorithm"`
 }
@@ -924,6 +947,14 @@ type ArtifactSpec struct {
     URLKind   string `json:"url_kind,omitempty"` // versioned | rolling
     Obtain    string `json:"obtain,omitempty"`   // vendor_portal, when there is no public URL
     Role      string `json:"role,omitempty"`
+
+    VersionFrom *VersionFrom `json:"version_from,omitempty"` // feed templates only
+}
+
+// VersionFrom says where a package states the product version when its standard field does not.
+type VersionFrom struct {
+    Field   string `json:"field"`
+    Pattern string `json:"pattern,omitempty"` // one capture group
 }
 
 // ---- Release (machine-written, each revision immutable) ----
@@ -996,6 +1027,7 @@ type SourceStatement struct {
     Ref     string        `json:"ref"`
     SeenAt  time.Time     `json:"seen_at"`
     Version string        `json:"version,omitempty"`
+    Current bool          `json:"current,omitempty"` // the feed marked this version as the vendor's current one
     URL     string        `json:"url,omitempty"`
     SHA256  Digest        `json:"sha256,omitempty"`
     Digest  *SourceDigest `json:"digest,omitempty"`
@@ -1078,6 +1110,8 @@ type NotarizationObs struct {
     Assessment string `json:"assessment"`
     Source     string `json:"source,omitempty"` // for example "Notarized Developer ID"
     Stapled    *bool  `json:"stapled,omitempty"`
+
+    MatchesManifest *bool `json:"matches_manifest,omitempty"` // only where the manifest states notarized: true
 }
 
 type VendorChecksumObs struct {
@@ -1176,6 +1210,7 @@ type LatestEntry struct {
     Checks   map[Check]Result `json:"checks"` // newest result of each check
     Flags    []Flag           `json:"flags"`
     Release  string           `json:"release"` // path of the ReleaseView
+    Basis    string           `json:"basis"`   // computed | vendor_stated
     Revision int              `json:"revision"`
     Obtain   string           `json:"obtain,omitempty"`
 }
@@ -1184,7 +1219,9 @@ type VersionLine struct {
     Version   string     `json:"version"`
     FirstSeen time.Time  `json:"first_seen"`
     Platforms []Platform `json:"platforms"`
-    Flags     []Flag     `json:"flags"` // flags of its artifacts, taken together
+    Flags     []Flag     `json:"flags"`   // flags of its artifacts, taken together
+    Release   string     `json:"release"` // path of the ReleaseView
+    SHA256    Digest     `json:"sha256"`  // digest of the ReleaseView
 }
 
 // ReleaseView answers: give me this exact version and everything known about it.
@@ -1219,19 +1256,20 @@ type Archive struct {
     TreeDigest Digest `json:"tree_digest"`
 }
 
-// Index is signed once per build. It covers every view file by digest.
+// Index is signed once per build. It binds every ProductView and the freshness file by digest.
+// Each ProductView binds its ReleaseViews.
 type Index struct {
     Header
     GeneratedAt    time.Time            `json:"generated_at"`
     ExpiresAt      time.Time            `json:"expires_at"` // consumers reject an Index past this time
-    Views          []IndexEntry         `json:"views"`
+    Views          []IndexEntry         `json:"views"` // ProductViews only
     Archives       []Archive            `json:"archives"`
     Ext            map[string]any       `json:"ext,omitempty"`
     Sequence       int64                `json:"sequence"`
     BaseURL        string               `json:"base_url"`
     ProductsCommit string               `json:"products_commit"`
     Current        Archive              `json:"current"`
-    Freshness      map[Digest]time.Time `json:"freshness"`
+    Freshness      IndexEntry           `json:"freshness"` // freshness.json, a map of Evidence digest to time
 }
 
 type IndexEntry struct {
@@ -1260,3 +1298,4 @@ type IndexEntry struct {
 - Multi-step discovery, where one page leads to another.
 - Backfill of versions released before a product was first collected.
 - Bundled components, such as the Electron version inside an app.
+- Unsigned products whose vendor publishes no checksum file.
