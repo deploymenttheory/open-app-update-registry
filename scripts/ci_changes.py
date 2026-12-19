@@ -31,7 +31,7 @@ PYTHON_FILES = {"pyproject.toml", "requirements-dev.txt"}
 
 def affects_go(path: str) -> bool:
     """Report whether a changed file could affect the Go jobs."""
-    if path in SHARED:
+    if path in SHARED or path in {"docs/v0/registry.schema.json", "docs/v0/cases.json"}:
         return True
     parsed = PurePosixPath(path)
     if parsed.suffix == ".go" or "testdata" in parsed.parts:
