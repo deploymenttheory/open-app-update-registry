@@ -25,9 +25,25 @@ function decode(text) {
   return doc.toJS({ maxAliasCount: 0 });
 }
 
+// Review each full expression because a matching filename can still point
+// to an unexpected destination.
+function powerShellSelector(example, platform, artifact) {
+  const name = example.targets[platform].split('/').pop();
+  const asset = name.replace(example.version, '" + r.tag_name.substring(1) + "');
+  return 'doc.filter(r, !r.draft && !r.prerelease && r.tag_name.matches("^v[0-9]+[.][0-9]+[.][0-9]+$")) ' +
+    `.map(r, r.assets.filter(a, a.name == "${asset}") ` +
+    `.map(a, {"version": r.tag_name.substring(1), "artifacts": {"${artifact}": {"url": a.browser_download_url}}})).flatten()`;
+}
+
+function firefoxSelector(example, platform, artifact) {
+  const url = example.targets[platform].replaceAll(example.version, '" + doc.LATEST_FIREFOX_VERSION + "');
+  return `[{"version": doc.LATEST_FIREFOX_VERSION, "artifacts": {"${artifact}": { "url": "${url}"}}}]`;
+}
+
 function check(id, product) {
   assert.ok(validate(product), id + ': ' + JSON.stringify(validate.errors));
   const expected = pilot[id];
+  const selector = id === 'mozilla/firefox' ? firefoxSelector : powerShellSelector;
   assert.equal(product.id, id, 'path does not match product ID');
   assert.deepEqual(product.external, expected.external, 'catalogue mapping');
   const { macos, windows } = product.platforms;
@@ -36,10 +52,12 @@ function check(id, product) {
   assert.equal(windows.identity.arp[0].name, expected.arp, 'Windows identity');
   assert.deepEqual(windows.signing.signers, [{ subject_o: expected.organization }], 'signer');
   const feeds = product.channels[0].feeds;
-  for (const { platform, artifacts } of feeds) {
+  for (const { platform, discover, artifacts } of feeds) {
     assert.deepEqual(product.platforms[platform].download_hosts, expected.hosts, 'download hosts');
     for (const file of artifacts) {
       assert.ok(!Object.hasOwn(file, 'url'), 'second locator alongside the selector');
+      assert.equal(discover.select, selector(expected, platform, file.id),
+        `${id} ${platform} installer selector`);
     }
   }
   return feeds;
@@ -47,7 +65,7 @@ function check(id, product) {
 
 test('pilotTargets selects the four reviewed stable files', () => {
   const targets = [];
-  for (const [id, example] of Object.entries(pilot)) {
+  for (const id of Object.keys(pilot)) {
     const product = decode(read(id));
     const feeds = check(id, product);
     assert.equal(product.channels.length, 1);
@@ -59,22 +77,14 @@ test('pilotTargets selects the four reviewed stable files', () => {
       const [file] = artifacts;
       assert.equal(artifacts.length, 1);
       targets.push([id, platform, file.type, file.arch]);
-      const expected = example.targets[platform];
       assert.equal(file.url_kind, 'versioned');
       assert.equal(file.scope, 'machine');
-      assert.ok(discover.select.includes('"' + file.id + '"'));
       if (firefox) {
         assert.equal(discover.strategy, 'json');
         assert.equal(discover.url, 'https://product-details.mozilla.org/1.0/firefox_versions.json');
-        const [prefix, middle, suffix] = expected.split('120.0');
-        assert.ok(discover.select.includes('"' + prefix + '" + doc.LATEST_FIREFOX_VERSION + "' +
-          middle + '" + doc.LATEST_FIREFOX_VERSION + "' + suffix + '"'));
       } else {
         assert.equal(discover.strategy, 'github');
         assert.equal(discover.params.repo, 'PowerShell/PowerShell');
-        assert.ok(discover.select.includes('!r.draft && !r.prerelease'));
-        const [prefix, suffix] = expected.split('/').pop().split('7.6.0');
-        assert.ok(discover.select.includes('a.name == "' + prefix + '" + r.tag_name.substring(1) + "' + suffix + '"'));
       }
     }
   }
@@ -84,6 +94,24 @@ test('pilotTargets selects the four reviewed stable files', () => {
     ['mozilla/firefox', 'macos', 'pkg', 'universal'],
     ['mozilla/firefox', 'windows', 'msi', 'x64'],
   ]);
+});
+
+function rejectDestination(id, before, after) {
+  const original = decode(read(id));
+  for (const [i, feed] of original.channels[0].feeds.entries()) {
+    const product = structuredClone(original);
+    const { discover } = product.channels[0].feeds[i];
+    discover.select = discover.select.replace(before, after);
+    assert.throws(() => check(id, product), /installer selector/, id + ' ' + feed.platform);
+  }
+}
+
+test('PowerShell requires the reviewed GitHub asset URL', () => {
+  rejectDestination('microsoft/powershell', 'a.browser_download_url', '"https://undeclared.invalid/file"');
+});
+
+test('Firefox rejects a second destination ahead of the reviewed installer URL', () => {
+  rejectDestination('mozilla/firefox', '"url": ', '"url": "https://undeclared.invalid/" + ');
 });
 
 test('pilotInvalid rejects unreviewed and conflicting mappings', () => {
